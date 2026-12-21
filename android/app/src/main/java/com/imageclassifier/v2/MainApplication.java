@@ -47,6 +47,7 @@ public class MainApplication extends Application implements ReactApplication {
           // 手动添加必要的包
           return Arrays.<ReactPackage>asList(
             new MainReactPackage(),
+            new WindowProbePackage(),
             new RNGestureHandlerPackage(),
             new SafeAreaContextPackage(),
             new RNScreensPackage(),

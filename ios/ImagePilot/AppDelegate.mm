@@ -33,6 +33,12 @@
 @end
 
 @implementation ImagePilotSceneDelegate
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+- (void)windowScene:(UIWindowScene *)scene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousGeometry
+    API_AVAILABLE(ios(26.0)) {
+  [NSNotificationCenter.defaultCenter postNotificationName:@"IPSceneGeometryChanged" object:scene];
+}
+#endif
 - (void)scene:(UIScene *)scene
     willConnectToSession:(UISceneSession *)session
     options:(UISceneConnectionOptions *)connectionOptions

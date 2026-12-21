@@ -1,5 +1,7 @@
 // 🔧 确保 polyfill 已加载
 import './polyfills';
+import {AdaptiveRoot, useLayout} from './ui/adaptive/Adaptive';
+import Navigation from './ui/adaptive/Navigation';
 
 // 🌐 初始化i18n
 import './i18n';
@@ -100,14 +102,20 @@ const MainTabNavigator = ({ stagingBoxCount }) => {
   const { t } = useTranslation('common');
   // tab bar 颜色跟主题（之前硬编码 #FFFFFF 在 dark 模式露白底）
   const c = useThemeColors();
+  const {railWidth, fold} = useLayout();
+  const sceneInset = fold?.vertical
+    ? {paddingLeft: fold.first + fold.gap}
+    : fold ? {paddingBottom: fold.second + fold.gap} : {paddingLeft: railWidth};
   return (
   <Tab.Navigator
+    tabBar={props=><Navigation {...props}/>}
+    sceneContainerStyle={{backgroundColor:c.groupedBg, ...sceneInset}}
     screenOptions={({ route }) => ({
       tabBarIcon: ({ focused, color }) => {
         const cfg = TAB_ICONS[route.name] || {};
         // iOS 风格：选中填充、未选中描边，单色随 color 着色；无 Ionicons 时回退 emoji
         const iconNode = Ionicons
-          ? <Ionicons name={focused ? cfg.on : cfg.off} size={26} color={color} />
+          ? <Ionicons name={focused ? cfg.on : cfg.off} size={24} color={color} />
           : <Text style={{ fontSize: 24, color }}>{cfg.emoji}</Text>;
 
         // 暂存箱有数量时叠加红点徽标
@@ -138,22 +146,6 @@ const MainTabNavigator = ({ stagingBoxCount }) => {
         }
         return iconNode;
       },
-      tabBarActiveTintColor: c.accent,
-      tabBarInactiveTintColor: c.tertiaryLabel,
-      tabBarStyle: {
-        backgroundColor: c.card,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: c.separator,
-        // 不写 height，让 React Navigation 自适应 home-indicator 安全区
-        // iOS 标准 49pt + 底部安全区；Android 用默认值
-        paddingTop: 6,
-      },
-      tabBarShowLabel: true,
-      tabBarLabelStyle: {
-        fontSize: 11,
-        fontWeight: '500',
-        marginTop: 0,
-      },
       headerShown: false,
     })}
   >
@@ -178,7 +170,6 @@ const MainTabNavigator = ({ stagingBoxCount }) => {
       options={{ 
         title: t('common.edit'),
         tabBarLabel: t('common.edit'),
-        tabBarStyle: { display: 'none' }, // 隐藏底部导航栏
       }}
     >
       {({ navigation, route: tabRoute }) => (
@@ -249,6 +240,8 @@ console.log('📦 App.js: 定义 App 组件...');
 const MIN_SPLASH_MS = 6000;
 
 function AppInner() {
+  const {fold,contentMargins}=useLayout();
+  const paneStyle=fold ? (fold.vertical ? {marginLeft:fold.first+fold.gap} : {marginTop:fold.first+fold.gap}) : null;
   console.log('📦 App.js: App 组件开始渲染');
   const { t } = useTranslation('common');
   const { scheme, setScheme } = React.useContext(ThemeContext);
@@ -358,8 +351,8 @@ function AppInner() {
   
   // 未就绪（服务未初始化完 或 启动屏未播完）：显示启动屏。
   // splashDesc 决定是「内置动效」还是「远程图/广告」；onFinish 标记启动屏播放完成。
+  const onSplashFinish = React.useCallback(() => setSplashDone(true), []);
   if (!canEnterApp) {
-    const onSplashFinish = () => setSplashDone(true);
     if (splashDesc.mode === 'image') {
       return (
         <View style={styles.splashContainer}>
@@ -391,11 +384,13 @@ function AppInner() {
   
   // 服务就绪后，渲染主界面
   return (
-    <GestureHandlerRootView style={styles.container}>
+    <GestureHandlerRootView style={[styles.container, contentMargins]}>
       <View style={styles.container}>
       <StatusBar barStyle={sbStyle} backgroundColor={sbBg} />
       <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Navigator screenOptions={({route})=>({
+          headerShown:false,cardStyle:['ImagePreview', 'MainTabs', 'Category'].includes(route.name) ? undefined : paneStyle,
+        })}>
           <Stack.Screen name="MainTabs">
             {() => <MainTabNavigator stagingBoxCount={stagingBoxCount} />}
           </Stack.Screen>
@@ -460,7 +455,7 @@ export default function App() {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider initialScheme="system">
-        <AppInner />
+        <AdaptiveRoot><AppInner /></AdaptiveRoot>
       </ThemeProvider>
     </I18nextProvider>
   );

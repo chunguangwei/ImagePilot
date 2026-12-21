@@ -6,7 +6,7 @@
  */
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Share, ActivityIndicator, Modal, Dimensions,
+  View, Text, TouchableOpacity, ScrollView, Image, StyleSheet, Alert, Share, ActivityIndicator, Modal, useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView, useFocusEffect, getUri, logger } from '../../adapters/WebAdapters';
@@ -16,6 +16,8 @@ import { useIosColors } from '../../ui/ios/theme';
 import VIcon from '../../components/shared/VIcon';
 
 export default function MomentsScreen({ navigation }) {
+  const {width}=useWindowDimensions();
+  const coverColumns=width>=900?8:width>=600?6:3;
   const { t, i18n } = useTranslation('common');
   const c = useIosColors();
   const isEn = String(i18n?.language || '').startsWith('en');
@@ -371,7 +373,7 @@ export default function MomentsScreen({ navigation }) {
           </View>
           <ScrollView contentContainerStyle={styles.coverGrid}>
             {(coverPick?.images || []).map((img) => (
-              <TouchableOpacity key={img.id} activeOpacity={0.8} onPress={() => chooseCover(img.id)} style={styles.coverCell}>
+              <TouchableOpacity key={img.id} activeOpacity={0.8} onPress={() => chooseCover(img.id)} style={[styles.coverCell,{width:(100/coverColumns)+'%'}]}>
                 <Image source={{ uri: getUri(img) || img.uri }} style={styles.coverCellImg} resizeMode="cover" />
               </TouchableOpacity>
             ))}
@@ -388,7 +390,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 20, fontWeight: '700' },
+  headerTitle: { fontSize: 26, fontWeight: '700' },
   playLink: { fontSize: 14, fontWeight: '600' },
   section: { marginBottom: 18 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 10, gap: 8 },
@@ -412,7 +414,7 @@ const styles = StyleSheet.create({
   coverModalTitle: { fontSize: 16, fontWeight: '700', flex: 1, marginRight: 12 },
   coverModalClose: { fontSize: 16, fontWeight: '600' },
   coverGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 2 },
-  coverCell: { width: (Dimensions.get('window').width - 8) / 3, height: (Dimensions.get('window').width - 8) / 3, padding: 2 },
+  coverCell: { aspectRatio:1, padding: 2 },
   coverCellImg: { width: '100%', height: '100%', borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.08)' },
   yearBadge: { position: 'absolute', left: 6, top: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
   yearText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },

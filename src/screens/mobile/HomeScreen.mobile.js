@@ -25,7 +25,7 @@ import {
   Image,
   RefreshControl,
   StyleSheet,
-  Dimensions,
+
   useWindowDimensions,
   ActivityIndicator,
   Share,
@@ -52,7 +52,7 @@ import VIcon from '../../components/shared/VIcon';
 import { logger, getUri, getLocalPath } from '../../adapters/WebAdapters';
 import { getColorNameTranslation, getOrientationNameTranslation, getCameraSettingsCategoryTranslation } from '../../i18n';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import {photoColumns,cellSize} from '../../ui/adaptive/geometry';
 
 // 与后端 model_client.BACKGROUND_COLORS 一致，10 种固定颜色
 const BACKGROUND_COLORS = [
@@ -157,12 +157,12 @@ const CategoryCard = React.memo(function CategoryCard({
       ) : isVideoCategory ? (
         <View style={[styles.thumbnail, { backgroundColor: color, alignItems: 'center', justifyContent: 'center' }]}>
           {HomeIonicons
-            ? <HomeIonicons name="videocam" size={Math.round((screenWidth - 28) / 4 * 0.5)} color="rgba(255,255,255,0.92)" />
-            : <SkeuomorphicCamera size={Math.round((screenWidth - 28) / 4 * 0.52)} tint="rgba(255,255,255,0.92)" />}
+            ? <HomeIonicons name="videocam" size={Math.round(cellSize(screenWidth,photoColumns(screenWidth,true),8,4) * 0.5)} color="rgba(255,255,255,0.92)" />
+            : <SkeuomorphicCamera size={Math.round(cellSize(screenWidth,photoColumns(screenWidth,true),8,4) * 0.52)} tint="rgba(255,255,255,0.92)" />}
         </View>
       ) : (
         <View style={[styles.thumbnail, { backgroundColor: color, alignItems: 'center', justifyContent: 'center' }]}>
-          <SkeuomorphicCamera size={Math.round((screenWidth - 28) / 4 * 0.52)} tint="rgba(255,255,255,0.92)" />
+          <SkeuomorphicCamera size={Math.round(cellSize(screenWidth,photoColumns(screenWidth,true),8,4) * 0.52)} tint="rgba(255,255,255,0.92)" />
         </View>
       )}
       <View style={styles.categoryOverlay}>
@@ -230,7 +230,9 @@ const HomeScreen = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   // 工厂模式：把颜色 token 注入到 StyleSheet，使整页跟随 light/dark 主题切换
   // 折叠屏：窗口宽度变化（折叠↔展开）时把宽度传进 createStyles → 网格样式实时重算，图标/卡片自适应。
-  const { width: winW } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const [contentWidth,setContentWidth] = useState(0);
+  const winW = contentWidth || width;
   const styles = React.useMemo(() => createStyles(c, winW), [c, winW]);
 
   // 主题动态色叠加到 StyleSheet 上（部分组件保留 inline 覆盖以便简化合并）
@@ -2634,14 +2636,14 @@ const HomeScreen = ({ navigation }) => {
         ) : null}
         {/* 相册报告（年报统计）入口 */}
         <TouchableOpacity
-          onPress={() => navigation.navigate('Stats')}
+          accessibilityRole="button" accessibilityLabel={t('stats.title',{defaultValue:'相册报告'})} onPress={() => navigation.navigate('Stats')}
           style={styles.headerSearchBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           {HomeIonicons ? <HomeIonicons name="stats-chart-outline" size={21} color={c.label} /> : <Text style={{ fontSize: 19 }}>📊</Text>}
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => navigation.navigate('Search')}
+          accessibilityRole="button" accessibilityLabel={t('search.title',{defaultValue:'搜索'})} onPress={() => navigation.navigate('Search')}
           style={styles.headerSearchBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
@@ -2658,6 +2660,7 @@ const HomeScreen = ({ navigation }) => {
       {/* 主内容区 */}
       <ScrollView
         style={styles.scrollView}
+        onLayout={e=>setContentWidth(e.nativeEvent.layout.width)}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
           <RefreshControl 
@@ -2745,7 +2748,7 @@ const HomeScreen = ({ navigation }) => {
 // 布局（margin/padding/width/height/borderRadius/fontSize/fontWeight）一律不动，
 // 只把硬编码颜色替换成 c.xxx；纯白覆盖文字 / rgba 半透明 / 阴影色保留不变。
 // 死样式已删除（similarityCard 系列 / citiesList 系列 / scanProgress* / sectionTitleRow / sectionMore / badge / moreButton / moreButtonText / moreGroupsHint 等）。
-const createStyles = (c, winW = SCREEN_WIDTH) => StyleSheet.create({
+const createStyles = (c, winW) => StyleSheet.create({
   // 「升级 clip」引导卡
   container: {
     flex: 1,
@@ -2762,9 +2765,9 @@ const createStyles = (c, winW = SCREEN_WIDTH) => StyleSheet.create({
     color: c.tertiaryLabel,
   },
   header: {
-    height: 56,
+    minHeight: 60,
     backgroundColor: c.card,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: c.separator,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2772,13 +2775,13 @@ const createStyles = (c, winW = SCREEN_WIDTH) => StyleSheet.create({
     paddingHorizontal: 16,
   },
   headerTitleContainer: {
-    // 让标题可以长按
+    flex:1,
   },
   headerSearchBtn: {
-    padding: 4,
+    width:48,height:48,alignItems:"center",justifyContent:"center",borderRadius:24,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: 'bold',
     color: c.label,
   },
@@ -2952,7 +2955,7 @@ const createStyles = (c, winW = SCREEN_WIDTH) => StyleSheet.create({
     gap: 4,
   },
   categoryCard: {
-    width: (winW - 16 - 12) / 4, // 4列: 总宽度 - 左右padding(8*2) - gap(4*3)（winW 响应式 → 折叠屏自适应）
+    width: cellSize(winW,photoColumns(winW,true),8,4), // 4列: 总宽度 - 左右padding(8*2) - gap(4*3)（winW 响应式 → 折叠屏自适应）
     aspectRatio: 1, // 正方形
     borderRadius: 12, // iOS 风格更圆润
     overflow: 'hidden',
@@ -3161,8 +3164,8 @@ const createStyles = (c, winW = SCREEN_WIDTH) => StyleSheet.create({
     gap: 4,
   },
   recentGridItem: {
-    width: (winW - 40) / 3, // 3列布局
-    height: (winW - 40) / 3,
+    width: cellSize(winW,photoColumns(winW),16,4), // 3列布局
+    height: cellSize(winW,photoColumns(winW),16,4),
     position: 'relative', // 添加相对定位，用于覆盖层
   },
   recentGridImage: {

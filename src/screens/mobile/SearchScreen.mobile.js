@@ -1,3 +1,4 @@
+import {useGrid} from '../../ui/adaptive/useGrid';
 /**
  * SearchScreen —— 按描述/关键词搜图
  *
@@ -9,7 +10,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList, Image,
   ActivityIndicator, StyleSheet, NativeModules, Keyboard, Platform, Alert,
-  useWindowDimensions,
+
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView, Icon, getUri, logger } from '../../adapters/WebAdapters';
@@ -19,7 +20,6 @@ import { formatDuration } from '../../components/shared/categoryUI';
 import CategoryPickerOverlay from '../../components/shared/CategoryPickerOverlay';
 import VIcon from '../../components/shared/VIcon';
 
-const GRID_COLUMNS = 3;
 const GRID_PADDING = 8;
 const GRID_GAP = 2;
 
@@ -30,8 +30,7 @@ function isVideoRecord(img) {
 export default function SearchScreen({ navigation, route }) {
   const { t } = useTranslation('common');
   const c = useIosColors();
-  const { width: winW } = useWindowDimensions();
-  const itemSize = (winW - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
+  const {columns:GRID_COLUMNS,size:itemSize,listProps} = useGrid(GRID_PADDING,GRID_GAP,false);
 
   // 以图搜图模式：从预览页「找相似」进入，带目标图记录；隐藏文字输入。
   // similarMode: 'color'=颜色直方图（长得像） | 'vector'=CLIP 向量（内容像）
@@ -653,7 +652,8 @@ export default function SearchScreen({ navigation, route }) {
           data={results}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderItem}
-          numColumns={GRID_COLUMNS}
+          key={GRID_COLUMNS}
+          {...listProps(results.length)}
           contentContainerStyle={{ padding: GRID_PADDING }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

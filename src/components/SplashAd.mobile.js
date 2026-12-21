@@ -1,3 +1,4 @@
+import {useSplashLayout} from '../ui/adaptive/useSplashLayout';
 // 远程图 / 广告启动屏（由 SplashConfigService 下发）
 // 能力：全屏图替换、点击跳转外链、倒计时 + 跳过按钮、到时自动进入。
 // 任何渲染异常都会通过 onFinish 让 App 回到正常流程，不卡死。
@@ -22,6 +23,7 @@ export default function SplashAd({
   skipAfterMs = 1000,
   onFinish,               // () => void：到时 / 跳过 / 出错都调用
 }) {
+  const {skip,badge} = useSplashLayout();
   const [remain, setRemain] = useState(Math.ceil(durationMs / 1000));
   const [canSkip, setCanSkip] = useState(skippable && skipAfterMs <= 0);
   const finishedRef = useRef(false);
@@ -85,14 +87,14 @@ export default function SplashAd({
 
       {/* 右上角：跳过 + 倒计时 */}
       {skippable && canSkip && (
-        <TouchableOpacity style={styles.skipBtn} activeOpacity={0.8} onPress={finish}>
+        <TouchableOpacity style={[styles.skipBtn,skip]} accessibilityRole="button" hitSlop={{top:6,bottom:6,left:4,right:4}} activeOpacity={0.8} onPress={finish}>
           <Text style={styles.skipText}>跳过 {remain}s</Text>
         </TouchableOpacity>
       )}
 
       {/* 左下角：广告标识（合规，避免误触争议） */}
       {linkEnabled && (
-        <View style={styles.adTag} pointerEvents="none">
+        <View style={[styles.adTag,badge]} pointerEvents="none">
           <Text style={styles.adTagText}>广告</Text>
         </View>
       )}
@@ -105,8 +107,7 @@ const styles = StyleSheet.create({
   image: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   skipBtn: {
     position: 'absolute',
-    top: 56,
-    right: 16,
+
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 16,
@@ -117,8 +118,7 @@ const styles = StyleSheet.create({
   skipText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', letterSpacing: 0.5 },
   adTag: {
     position: 'absolute',
-    left: 16,
-    bottom: 34,
+
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 3,

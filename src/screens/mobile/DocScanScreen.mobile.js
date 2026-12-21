@@ -1,3 +1,4 @@
+import {fitCanvas} from '../../ui/adaptive/geometry';
 /**
  * DocScanScreen（移动版）— 证件/文档扫描 B 期：自动找边 + 可调四角 + 透视矫正 + 扫描增强
  *
@@ -11,7 +12,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Dimensions, PanResponder, ActivityIndicator, StatusBar } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, useWindowDimensions, PanResponder, ActivityIndicator, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { RNFS, Alert, logger, SafeAreaView } from '../../adapters/WebAdapters';
@@ -26,10 +27,11 @@ export default function DocScanScreen({ route, navigation }) {
   const c = useIosColors();
   const styles = useMemo(() => createStyles(c), [c]);
   const imageUri = route?.params?.imageUri;
-  const win = Dimensions.get('window');
+  const win = useWindowDimensions();
+  const [bounds,setBounds] = useState(null);
 
-  const [disp, setDisp] = useState(null); // 图像显示尺寸 {w,h}
-  const [corners, setCorners] = useState(null); // [TL,TR,BR,BL] 显示坐标
+  const [natural, setNatural] = useState(null); // 图像显示尺寸 {w,h}
+  const [fractions,setFractions]=useState(null); // [TL,TR,BR,BL] 显示坐标
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [resultUri, setResultUri] = useState(null);
@@ -37,33 +39,32 @@ export default function DocScanScreen({ route, navigation }) {
   const [comparing, setComparing] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const cornersRef = useRef(corners);
-  useEffect(() => { cornersRef.current = corners; }, [corners]);
+  const touched=useRef(false);
   const busyRef = useRef(busy); busyRef.current = busy;
   const resultRef = useRef(resultUri); resultRef.current = resultUri;
   const dragStart = useRef(null);
 
-  const maxW = win.width;
-  const maxH = win.height - (insets.top + insets.bottom) - 220;
+  const maxW = bounds?.width ?? (win.width - insets.left - insets.right);
+  const maxH = bounds?.height ?? (win.height - insets.top - insets.bottom - 220);
 
+  const disp=useMemo(()=>fitCanvas(maxW,maxH,natural),[maxW,maxH,natural]);
+  const corners=disp && fractions?.map(p=>({x:p.x*disp.w,y:p.y*disp.h}));
+  const cornersRef=useRef(null);
+  cornersRef.current=corners;
+  React.useLayoutEffect(()=>{dragStart.current=null;},[disp]);
   useEffect(() => {
     if (!imageUri) { setError(t('docScan.noImage')); return; }
     Image.getSize(
       imageUri,
       (w, h) => {
-        const s = Math.min(maxW / w, maxH / h);
-        const dw = Math.round(w * s); const dh = Math.round(h * s);
-        setDisp({ w: dw, h: dh });
-        const ins = 0.06;
-        setCorners([
-          { x: dw * ins, y: dh * ins }, { x: dw * (1 - ins), y: dh * ins },
-          { x: dw * (1 - ins), y: dh * (1 - ins) }, { x: dw * ins, y: dh * (1 - ins) },
-        ]);
+        setNatural({w,h});
+        const ins=0.06;
+        setFractions([{x:ins,y:ins},{x:1-ins,y:ins},{x:1-ins,y:1-ins},{x:ins,y:1-ins}]);
         // 自动找边（best-effort）
         (async () => {
           try {
             const f = await detectDocCorners(imageUri);
-            if (f && f.length === 4) setCorners(f.map((p) => ({ x: p.x * dw, y: p.y * dh })));
+            if (!touched.current && f?.length===4) setFractions(f);
           } catch (_) { /* 失败保留默认框 */ }
         })();
       },
@@ -77,12 +78,12 @@ export default function DocScanScreen({ route, navigation }) {
     return [0, 1, 2, 3].map((i) => PanResponder.create({
       onStartShouldSetPanResponder: () => !resultRef.current && !busyRef.current,
       onMoveShouldSetPanResponder: () => !resultRef.current && !busyRef.current,
-      onPanResponderGrant: () => { const cs = cornersRef.current; dragStart.current = cs ? { ...cs[i] } : null; },
+      onPanResponderGrant: () => { touched.current=true; const cs = cornersRef.current; dragStart.current = cs ? { ...cs[i] } : null; },
       onPanResponderMove: (e, g) => {
         if (!dragStart.current) return;
         const nx = clamp(dragStart.current.x + g.dx, disp.w);
         const ny = clamp(dragStart.current.y + g.dy, disp.h);
-        setCorners((cs) => cs.map((p, idx) => (idx === i ? { x: nx, y: ny } : p)));
+        setFractions(cs=>cs.map((p,idx)=>idx===i?{x:nx/disp.w,y:ny/disp.h}:p));
       },
     }));
   }, [disp]);
@@ -148,7 +149,7 @@ export default function DocScanScreen({ route, navigation }) {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.canvasWrap}>
+      <View style={styles.canvasWrap} onLayout={e=>setBounds(e.nativeEvent.layout)}>
         {error ? (
           <Text style={styles.err}>{error}</Text>
         ) : !disp ? (

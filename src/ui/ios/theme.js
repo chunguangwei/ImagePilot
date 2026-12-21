@@ -19,7 +19,7 @@ import { useColorScheme } from 'react-native';
 // === 浅色（iOS Light Appearance）===
 export const lightColors = {
   // 背景
-  groupedBg: '#F2F2F7', // systemGroupedBackground
+  groupedBg: '#F3F5F9', // systemGroupedBackground
   card: '#FFFFFF', // secondarySystemGroupedBackground
   cardPressed: '#D1D1D6',
   separator: '#C6C6C8', // separator
@@ -31,16 +31,16 @@ export const lightColors = {
 
   // 文字
   label: '#000000',
-  secondaryLabel: '#3C3C4399', // 60% on light
-  tertiaryLabel: '#8E8E93',
+  secondaryLabel: '#505B6B', // 60% on light
+  tertiaryLabel: '#606978',
 
   // Readable text/actions for compact model cards (normal-size text contrast).
-  readableSecondary: '#636366',
-  readableAccent: '#0063CC',
-  primaryButton: '#0063CC',
+  readableSecondary: '#505B6B',
+  readableAccent: '#005ABD',
+  primaryButton: '#005ABD',
 
   // 强调
-  accent: '#007AFF',
+  accent: '#0062C8',
   accentSoft: '#EAF2FF',
   danger: '#FF3B30',
   dangerSoft: '#FFE5E3',     // 红 destructive 的轻底（HIG: systemRed @ ~12%）
@@ -65,12 +65,12 @@ export const darkColors = {
   fillTertiary: 'rgba(118, 118, 128, 0.24)',
 
   label: '#FFFFFF',
-  secondaryLabel: '#EBEBF599', // 60% on dark
-  tertiaryLabel: '#EBEBF54D', // 30% on dark (更柔和；之前 8E8E93 在 dark 太亮)
+  secondaryLabel: '#B8C0CE', // 60% on dark
+  tertiaryLabel: '#A2AAB8', // 30% on dark (更柔和；之前 8E8E93 在 dark 太亮)
 
-  readableSecondary: '#AEAEB2',
-  readableAccent: '#64AAFF',
-  primaryButton: '#0063CC',
+  readableSecondary: '#B8C0CE',
+  readableAccent: '#80BDFF',
+  primaryButton: '#005ABD',
   accent: '#0A84FF', // iOS dark accent 比浅色蓝稍亮
   accentSoft: 'rgba(10, 132, 255, 0.20)',  // 比 22 略深，dark 上更清晰
   danger: '#FF453A',
@@ -123,7 +123,7 @@ export function useThemeColors() {
 // 旧名 useIosColors 保留为别名（之前 7 个屏在用）；新代码统一用 useThemeColors。
 export const useIosColors = useThemeColors;
 
-export const radius = { card: 12, button: 12, chip: 16, sheet: 16 };
+export const radius = { card: 18, button: 16, chip: 18, sheet: 24 };
 
 export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24 };
 

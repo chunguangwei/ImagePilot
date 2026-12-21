@@ -1,3 +1,4 @@
+import {useGrid} from '../../ui/adaptive/useGrid';
 /**
  * ShowcasePickerScreen ——「时刻秀加图」全相册多选选图器
  *
@@ -7,7 +8,7 @@
  */
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
-  View, Text, Image, FlatList, TouchableOpacity, ScrollView, StyleSheet, Dimensions,
+  View, Text, Image, FlatList, TouchableOpacity, ScrollView, StyleSheet,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView, Icon, getUri } from '../../adapters/WebAdapters';
@@ -17,14 +18,12 @@ import configService from '../../services/ConfigService';
 
 const ALL_CAT = '__all__';
 
-const SCREEN_W = Dimensions.get('window').width;
-const COLS = 4;
 const GAP = 2;
-const CELL = Math.floor((SCREEN_W - GAP * (COLS + 1)) / COLS);
 
 export default function ShowcasePickerScreen({ navigation, route }) {
   const { t, i18n } = useTranslation('common');
   const c = useIosColors();
+  const {columns:COLS,size:itemSize,listProps} = useGrid(GAP,GAP,true);
   const isEn = String(i18n?.language || '').startsWith('en');
   const excludeIds = useMemo(
     () => new Set(Array.isArray(route?.params?.excludeIds) ? route.params.excludeIds : []),
@@ -96,7 +95,7 @@ export default function ShowcasePickerScreen({ navigation, route }) {
     const isExcluded = excludeIds.has(item.id);
     const isPicked = picked.has(item.id);
     return (
-      <TouchableOpacity activeOpacity={0.8} onPress={() => toggle(item.id)} style={styles.cell}>
+      <TouchableOpacity activeOpacity={0.8} onPress={() => toggle(item.id)} style={[styles.cell,{width:itemSize,height:itemSize}]}>
         <Image source={{ uri: getUri(item) || item.uri }} style={styles.thumb} resizeMode="cover" />
         {isExcluded ? (
           <View style={styles.excludedOverlay}>
@@ -109,7 +108,7 @@ export default function ShowcasePickerScreen({ navigation, route }) {
         )}
       </TouchableOpacity>
     );
-  }, [excludeIds, picked, toggle, c.accent, t]);
+  }, [excludeIds, picked, toggle, c.accent, t, itemSize]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.groupedBg || '#F2F2F7' }]}>
@@ -152,8 +151,9 @@ export default function ShowcasePickerScreen({ navigation, route }) {
         data={data}
         keyExtractor={(it) => String(it.id)}
         renderItem={renderItem}
-        numColumns={COLS}
-        contentContainerStyle={{ padding: GAP }}
+        key={COLS}
+          {...listProps(data.length)}
+        columnWrapperStyle={{gap:GAP}} contentContainerStyle={{ padding: GAP }}
         initialNumToRender={COLS * 6}
         windowSize={7}
         removeClippedSubviews
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   catChip: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: 15, marginRight: 8 },
   catChipText: { fontSize: 13, fontWeight: '600' },
   confirm: { fontSize: 16, fontWeight: '700', textAlign: 'right' },
-  cell: { width: CELL, height: CELL, margin: GAP / 2, marginLeft: GAP, marginBottom: GAP },
+  cell: { marginBottom: GAP },
   thumb: { width: '100%', height: '100%', borderRadius: 4, backgroundColor: 'rgba(120,120,128,0.12)' },
   check: {
     position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 11,

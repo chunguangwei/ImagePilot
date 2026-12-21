@@ -271,7 +271,7 @@ export default function ShowcaseCreateScreen({ navigation, route }) {
           <Text style={[{ marginTop: 12, color: c.secondaryLabel }]}>{t('showcase.loadingImages', { defaultValue: '正在加载图片…' })}</Text>
         </View>
       ) : (
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ width:'100%', maxWidth:760, alignSelf:'center', padding: 14, paddingBottom: 40 }}>
         {/* 预览条（点图设封面 · 角 ✕ 删图 · 末尾「+」加图） */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
           {imgs.map((img) => {

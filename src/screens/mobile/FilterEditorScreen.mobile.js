@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, Dimensions, Alert, ActivityIndicator, StatusBar, useColorScheme } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator, StatusBar, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { RNFS, getLocalPath, ModelPathAdapter, SafeAreaView } from '../../adapters/WebAdapters';
@@ -40,10 +40,6 @@ export default function FilterEditorScreen({ route, navigation }) {
     { key: 'medium', label: t('filterEditor.intensityMedium'), value: 0.66 },
     { key: 'strong', label: t('filterEditor.intensityStrong'), value: 1.0 },
   ]), [t]);
-
-  const win = Dimensions.get('window');
-  // 预留底部 chrome（AI 增强按钮+强度行+滤镜条）与安全区，避免滤镜条被挤到屏幕外/被手势条遮挡
-  const size = Math.min(win.width, win.height - 300 - insets.bottom);
 
   // 一次性读入原图字节。content:// / 组合路径都不可靠，统一用 ImageProcessor.resizeImage
   // 产出一个可读的 file 临时文件再读（与分类/增强流程一致，避免 getLocalPath 给出不存在的路径）。
@@ -214,12 +210,12 @@ export default function FilterEditorScreen({ route, navigation }) {
         </View>
       </View>
 
-      <View style={[styles.preview, { height: size }]}>
+      <View style={styles.preview}>
         {error ? (
           <Text style={styles.err}>{error}</Text>
         ) : (
           <>
-            <Image source={{ uri: previewUri }} style={{ width: size, height: size, resizeMode: 'contain' }} />
+            <Image source={{ uri: previewUri }} style={{ width: '100%', height: '100%', resizeMode: 'contain' }} />
             {/* 角标：当前在看原图还是效果 */}
             {hasResult && !busy && !aiBusy && (
               <View style={styles.badge}>
@@ -294,7 +290,7 @@ const createStyles = (c, isDark) => StyleSheet.create({
   disabled: { color: c.tertiaryLabel },
   title: { color: c.label, fontSize: 17, fontWeight: '600' },
   // 预览区保持深底，避免照片缩放后透出与外壳同色，便于聚焦图片本身
-  preview: { justifyContent: 'center', alignItems: 'center', backgroundColor: '#000000' },
+  preview: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000000' },
   err: { color: c.danger, padding: 20, textAlign: 'center' },
   overlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)' },
   overlayText: { color: '#FFFFFF', marginTop: 8 },
@@ -303,7 +299,7 @@ const createStyles = (c, isDark) => StyleSheet.create({
   chip: { paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16, backgroundColor: c.fill, marginRight: 8 },
   chipActive: { backgroundColor: c.accent },
   chipText: { color: c.label },
-  filterBar: { maxHeight: 64, paddingHorizontal: 8, paddingVertical: 10 },
+  filterBar: { flexGrow: 0, maxHeight: 64, paddingHorizontal: 8, paddingVertical: 10 },
   filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: c.fill, marginHorizontal: 5 },
   filterChipActive: { backgroundColor: c.accent },
   filterChipText: { color: c.label },

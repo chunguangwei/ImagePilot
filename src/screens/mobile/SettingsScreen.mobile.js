@@ -1,3 +1,4 @@
+import {shell, useLayout} from '../../ui/adaptive/Adaptive';
 import DisclosureRow from '../../components/shared/DisclosureRow';
 import VIcon from '../../components/shared/VIcon';
 import SettingsGroup from './settings/SettingsGroup';
@@ -61,6 +62,7 @@ import { changeLanguage, getCurrentLanguage, getDefaultPresets } from '../../i18
 const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) => {
   const { t, i18n } = useTranslation('common');
   const c = useIosColors();
+  const {sheet} = useLayout();
   // 主题选择（'system' | 'light' | 'dark'）：来自 Provider，setScheme 即时全屏生效
   const { scheme: themeScheme, setScheme: setThemeScheme } = React.useContext(ThemeContext);
   // 颜色 token 一变（系统切 light/dark），整页 StyleSheet 重建一次；
@@ -1621,14 +1623,14 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
     <SafeAreaView style={[styles.container, { backgroundColor: c.groupedBg }]}>
       {/* 顶部导航栏 */}
       <View style={[styles.header, { backgroundColor: c.card, borderBottomColor: c.separator, borderBottomWidth: 0.5 }]}>
-        <Text style={[styles.headerTitle, { color: c.label }]}>{t('settings.title')}</Text>
+        <Text style={[styles.headerTitle, shell.readable, { color: c.label }]}>{t('settings.title')}</Text>
       </View>
 
       {/* 设置列表 */}
       <ScrollView
         style={styles.scrollView}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ paddingBottom: 40, ...shell.readable }}
       >
         {/* === Section 1：分类引擎 ===
             归口所有"把照片打成分类索引"的设置：
@@ -2080,7 +2082,7 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
           setEditingPreset(null);
         }}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, shell.sheet, sheet]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingPreset?.name || t('common.edit')}</Text>
               <TouchableOpacity
@@ -2397,10 +2399,10 @@ const createStyles = (c) => StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: c.separator,
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: 'bold',
     color: c.label,
   },

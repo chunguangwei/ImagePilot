@@ -298,7 +298,7 @@ export default function CustomCategoriesScreen({ navigation }) {
         <View style={styles.headerRight} />
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ width:'100%', maxWidth:760, alignSelf:'center', padding: 16 }}>
         <Text style={[styles.tip, { color: theme.secondaryLabel }]}>
           {t('customCategories.tip')}
         </Text>
@@ -493,7 +493,7 @@ function MatchingFields({value, onChange, disabled, isEn}) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F2F7' },
-  header: { height: 56, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  header: { minHeight: 56, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   backButton: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
   backIcon: { fontSize: 32, color: '#007AFF', fontWeight: 'bold' },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '600', color: '#000000', textAlign: 'center' },
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   iconCellSelected: { borderWidth: 2, borderColor: '#007AFF' },
 
   // 编辑弹窗（inline overlay：背景遮罩用 absoluteFill + 内联 style，不再走 RN Modal）
-  modalCard: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '85%' },
+  modalCard: { width:'100%',maxWidth:620,alignSelf:'center',backgroundColor: '#FFFFFF', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '85%' },
   modalHeader: { padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E5EA' },
   modalTitle: { fontSize: 17, fontWeight: '600', color: '#000000' },
   modalSubtitle: { fontSize: 13, color: '#8E8E93', marginTop: 2 },

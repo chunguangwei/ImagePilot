@@ -18,7 +18,7 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Dimensions,
+
   useWindowDimensions,
   FlatList,
   ScrollView,
@@ -34,31 +34,10 @@ import {
 } from 'react-native';
 import { PinchGestureHandler, PanGestureHandler, State } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
-import { BlurView } from '@react-native-community/blur';
+import {GlassBackdrop, shell, useLayout} from '../../ui/adaptive/Adaptive';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import { getDefaultPresets, getColorNameTranslation, getOrientationNameTranslation, getCameraSettingsCategoryTranslation } from '../../i18n';
 
-// chrome 背景层渲染策略：
-//   iOS  — 用 UIVisualEffectView（BlurView absoluteFill 当背景，TouchableOpacity 是
-//          Animated.View 的普通子节点接 touch；曾经用 createAnimatedComponent(BlurView)
-//          直接包，子 view 的 touch 被 UIVisualEffectView 吃，所以现在改了结构）。
-//   Android — BlurView 4.x 在 Android 上的实现极其不稳定：StyleSheet.absoluteFill
-//             与 row flex 同框时容易触发 measure 死循环或子节点位置错乱（用户实测：
-//             actionsBar 内容在 chrome 顶部重复显示+图片整片"灰蒙蒙"）。
-//             所以 Android 直接走纯色半透明 backgroundColor 兜底——视觉上略逊于
-//             iOS 磨砂，但稳定性是第一位。
-const CHROME_BG_DARK = 'rgba(28, 28, 30, 0.92)'; // Android 兜底底色（接近 iOS dark blur tint）
-const USE_BLUR_VIEW = Platform.OS === 'ios';
-function ChromeBackdrop() {
-  if (!USE_BLUR_VIEW) return null; // Android：父级 Animated.View 已经有 backgroundColor 兜底
-  return (
-    <BlurView
-      blurType="dark"
-      blurAmount={20}
-      reducedTransparencyFallbackColor="#1C1C1E"
-      style={StyleSheet.absoluteFill}
-    />
-  );
-}
 import { LOCAL_EXTRA_PRESETS } from '../../services/enhance/localEnhance';
 import { presetIcon, ACTION_ICONS } from '../../ui/ios/presetIcons';
 import { SafeAreaView, Alert } from '../../adapters/WebAdapters';
@@ -76,7 +55,7 @@ import { logger, getUri, getLocalPath } from '../../adapters/WebAdapters';
 import Haptics from '../../utils/haptics';
 import { useIosColors } from '../../ui/ios/theme';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
 // iOS 单色图标（字体已打包）；异常时回退 emoji。
 let PvIonicons = null;
 try { PvIonicons = require('react-native-vector-icons/Ionicons').default; } catch (_) { PvIonicons = null; }
@@ -90,10 +69,17 @@ const ImagePreviewScreen = ({ route, navigation }) => {
   const reclassification = useReclassificationPicker(navigation);
   const { t, i18n } = useTranslation('common');
   const cTheme = useIosColors();
-  // 主题感知样式：跟随 light/dark 切换；createStyles(cTheme) 由 useMemo 缓存
-  const styles = React.useMemo(() => createStyles(cTheme), [cTheme]);
-  // 实时视口宽度（折叠屏/旋转/分屏会变，不能用模块级静态 SCREEN_WIDTH，否则分页宽度与屏幕不符→图片只显示一半/不居中）
-  const { width: viewportW } = useWindowDimensions();
+  const {width,fold,regular,sheet} = useLayout();
+  const insets = useSafeAreaInsets();
+  const windowSize = useWindowDimensions();
+  const available = (width||windowSize.width)-insets.left-insets.right;
+  const vertical = fold?.vertical;
+  const table = !!fold && !vertical;
+  const split = !!vertical || (regular && available >= 720 && !fold);
+  const stripWidth = vertical ? fold.first-insets.left : Math.min(330,Math.round(available*0.32));
+  const [measured,setMeasured]=useState(0);
+  const viewportW = Math.max(1,measured || (split ? available-stripWidth-(fold?.gap||0) : available));
+  const styles = React.useMemo(()=>createStyles(cTheme),[cTheme]);
 
   // ==================== 路由参数 ====================
   // 统一使用 filterType 和 filterValue
@@ -319,19 +305,20 @@ const ImagePreviewScreen = ({ route, navigation }) => {
     });
   }, [finalFilterType, finalFilterValue, fromScreen]);
 
-  // 初始化时滚动到正确的起始位置
-  React.useEffect(() => {
-    if (flatListRef.current && currentIndex > 0) {
-      // 使用 setTimeout 确保 FlatList 已经渲染完成
-      setTimeout(() => {
-        flatListRef.current?.scrollToIndex({
-          index: currentIndex,
-          animated: false
-        });
-        logger.debug(`🎬 初始化滚动到位置: ${currentIndex}`);
-      }, 100);
-    }
-  }, []);
+  // Re-anchor after layout, including the first measurement and a live window resize.
+  const pageIndex = useRef(currentImageIndex);
+  pageIndex.current = currentImageIndex;
+  const stripRef = useRef(null);
+  React.useLayoutEffect(()=>{
+    const frame=requestAnimationFrame(()=>{
+      flatListRef.current?.scrollToOffset({offset:viewportW*pageIndex.current,animated:false});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[viewportW,measured,split,table]);
+  React.useEffect(()=>{
+    if (!split && !table) return;
+    stripRef.current?.scrollToOffset({offset:Math.max(0,currentImageIndex*88-88),animated:false});
+  },[currentImageIndex,split,table,stripWidth]);
 
   // 当图片索引变化时，加载完整的图片详情
   React.useEffect(() => {
@@ -1176,22 +1163,20 @@ const ImagePreviewScreen = ({ route, navigation }) => {
     // 如果是暂存箱，显示"暂存箱 (6/20)"格式
     if (currentFilterType === 'stagingBox') {
       return (
-        // iOS：BlurView absoluteFill 当背景；Android：父级 backgroundColor 兜底，跳过 BlurView
-        // （Android BlurView 4.x 与 absoluteFill + row flex 同框会拖崩布局，详见文件顶 ChromeBackdrop 注释）
         <Animated.View
-          style={[styles.header, !USE_BLUR_VIEW && { backgroundColor: CHROME_BG_DARK }, { opacity: chromeOpacityAnim }]}
+          style={[styles.header, shell.glass, { opacity: chromeOpacityAnim }]}
           pointerEvents={chromeVisible ? 'auto' : 'none'}
         >
-          <ChromeBackdrop />
-          <TouchableOpacity onPress={goBack} style={styles.headerButton}>
-            <Text style={styles.headerIcon}>‹</Text>
+          <GlassBackdrop dark />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.back',{defaultValue:'返回'})} onPress={goBack} style={styles.headerButton}>
+            {PvIonicons?<PvIonicons name="chevron-back" size={26} color="#FFFFFF"/>:<Text style={styles.headerIcon}>‹</Text>}
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>
               {t('category.stagingBox')} ({displayIndex} / {displayTotal})
             </Text>
           </View>
-          <TouchableOpacity onPress={() => setShowInfo(!showInfo)} style={styles.headerButton}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('imagePreview.fileInfo')} accessibilityState={{expanded:showInfo}} onPress={() => setShowInfo(!showInfo)} style={styles.headerButton}>
             {PvIonicons ? <PvIonicons name="information-circle-outline" size={26} color="#FFFFFF" /> : <Text style={styles.headerIcon}>ℹ️</Text>}
           </TouchableOpacity>
         </Animated.View>
@@ -1262,12 +1247,12 @@ const ImagePreviewScreen = ({ route, navigation }) => {
 
     return (
       <Animated.View
-        style={[styles.header, !USE_BLUR_VIEW && { backgroundColor: CHROME_BG_DARK }, { opacity: chromeOpacityAnim }]}
+        style={[styles.header, shell.glass, { opacity: chromeOpacityAnim }]}
         pointerEvents={chromeVisible ? 'auto' : 'none'}
       >
-        <ChromeBackdrop />
-        <TouchableOpacity onPress={goBack} style={styles.headerButton}>
-          <Text style={styles.headerIcon}>‹</Text>
+        <GlassBackdrop dark />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.back',{defaultValue:'返回'})} onPress={goBack} style={styles.headerButton}>
+          {PvIonicons?<PvIonicons name="chevron-back" size={26} color="#FFFFFF"/>:<Text style={styles.headerIcon}>‹</Text>}
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
           <Text style={styles.headerTitle}>
@@ -1279,7 +1264,7 @@ const ImagePreviewScreen = ({ route, navigation }) => {
             </Text>
           )}
         </View>
-        <TouchableOpacity onPress={() => setShowInfo(!showInfo)} style={styles.headerButton}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('imagePreview.fileInfo')} accessibilityState={{expanded:showInfo}} onPress={() => setShowInfo(!showInfo)} style={styles.headerButton}>
           {PvIonicons ? <PvIonicons name="information-circle-outline" size={26} color="#FFFFFF" /> : <Text style={styles.headerIcon}>ℹ️</Text>}
         </TouchableOpacity>
       </Animated.View>
@@ -1312,7 +1297,8 @@ const ImagePreviewScreen = ({ route, navigation }) => {
     const imageDimensions = currentImage.imageDimensions;
 
   return (
-      <View style={[styles.infoPanel, { bottom: actionsBarHeight }]}>
+      <View style={[styles.infoPanel, { bottom: actionsBarHeight+12, maxHeight:table?Math.max(100,fold.second-insets.bottom-actionsBarHeight-20):'72%',
+        left:split?stripWidth+(fold?.gap||0):Math.max(0,(available-620)/2),right:split?0:Math.max(0,(available-620)/2) }]}>
         <View style={styles.infoPanelHeader}>
           <Text style={styles.infoPanelTitle}>{t('imagePreview.fileInfo')}</Text>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.close')} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowInfo(false)}>
@@ -1759,7 +1745,7 @@ const ImagePreviewScreen = ({ route, navigation }) => {
         onPress={closeEnhanceModal}
         style={[styles.modalOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999 }]}
       >
-        <TouchableOpacity activeOpacity={1} onPress={() => {}} style={[styles.modalContainer, { backgroundColor: cTheme.card }]}>
+        <TouchableOpacity activeOpacity={1} onPress={() => {}} style={[styles.modalContainer, sheet, { backgroundColor: cTheme.card }]}>
           <View style={[styles.modalHeader, { borderBottomColor: cTheme.separator }]}>
             <Text style={[styles.modalTitle, { color: cTheme.label }]}>{t('category.enhanceMenu').replace(' ›', '')}</Text>
             <Text style={[styles.modalSubtitle, { color: cTheme.tertiaryLabel }]}>
@@ -1814,14 +1800,15 @@ const ImagePreviewScreen = ({ route, navigation }) => {
   const renderActions = () => {
     return (
       <Animated.View
-        style={[styles.actionsBar, !USE_BLUR_VIEW && { backgroundColor: CHROME_BG_DARK }, { opacity: chromeOpacityAnim }]}
+        style={[styles.actionsBar, shell.glass, { opacity: chromeOpacityAnim }]}
         pointerEvents={chromeVisible ? 'auto' : 'none'}
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           if (h > 0 && Math.abs(h - actionsBarHeight) > 1) setActionsBarHeight(h);
         }}
       >
-        <ChromeBackdrop />
+        <GlassBackdrop dark />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexGrow:1,alignItems:'center'}}>
         {/* 暂存/移出按钮 */}
         {!isInStagingBox ? (
           <TouchableOpacity style={styles.actionButton} onPress={handleStaging}>
@@ -1894,6 +1881,7 @@ const ImagePreviewScreen = ({ route, navigation }) => {
           {actIcon('share', '📤')}
           <Text style={styles.actionLabel}>{t('category.share')}</Text>
         </TouchableOpacity>
+        </ScrollView>
       </Animated.View>
     );
   };
@@ -1934,7 +1922,7 @@ const ImagePreviewScreen = ({ route, navigation }) => {
         style={[styles.modalOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999 }]}
       >
         {/* 内层 TouchableOpacity 拦截，不让点 sheet 内部冒泡到 backdrop 关闭 */}
-        <TouchableOpacity activeOpacity={1} onPress={() => {}} style={[styles.modalContainer, { backgroundColor: cTheme.card }]}>
+        <TouchableOpacity activeOpacity={1} onPress={() => {}} style={[styles.modalContainer, sheet, { backgroundColor: cTheme.card }]}>
           <View style={[styles.modalHeader, { borderBottomColor: cTheme.separator }]}>
             <Text style={[styles.modalTitle, { color: cTheme.label }]}>{t('imagePreview.selectCategory')}</Text>
             <Text style={[styles.modalSubtitle, { color: cTheme.tertiaryLabel }]}>
@@ -2001,11 +1989,27 @@ const ImagePreviewScreen = ({ route, navigation }) => {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" />
-      {/* 顶部导航栏 */}
-      {renderHeader()}
+      <View style={{flex:1,flexDirection:split?'row':'column'}}>
+      {(split || table) && <View key="strip" style={split ? {width:Math.max(1,stripWidth),marginRight:fold?.gap||0,backgroundColor:'#16171A'} :
+        {height:Math.max(1,fold.second-insets.bottom),marginTop:Math.max(0,fold.first-insets.top)+fold.gap,backgroundColor:'#16171A'}}>
+        {renderHeader()}
+        <FlatList key={table?'row':'column'} ref={stripRef} data={allImagesState} horizontal={!!table}
+          extraData={currentImageIndex} keyExtractor={item=>String(item.id)}
+          getItemLayout={(_,index)=>({length:88,offset:88*index,index})}
+          renderItem={({item,index})=><Pressable accessibilityRole="button" accessibilityLabel={String(index+1)}
+            accessibilityState={{selected:index===currentImageIndex}}
+            style={{padding:4,width:table?88:'100%',height:88}}
+            onPress={()=>{setCurrentImageIndex(index);flatListRef.current?.scrollToOffset({offset:index*viewportW,animated:false});}}>
+            <Image source={{uri:resolveImageUri(item)}} resizeMode="cover"
+              style={{flex:1,borderRadius:12,borderWidth:index===currentImageIndex?3:0,borderColor:'#80BDFF',opacity:index===currentImageIndex?1:0.73}}/>
+          </Pressable>}/>
+        {table && renderActions()}
+      </View>}
+      <View key="canvas" style={table ? {position:'absolute',top:0,left:0,right:0,height:Math.max(1,fold.first-insets.top)} : {flex:1}}>
+      {!split && !table && renderHeader()}
 
       {/* 主图片区域 */}
-      <View style={styles.imageContainer}>
+      <View style={styles.imageContainer} onLayout={e=>setMeasured(e.nativeEvent.layout.width)}>
         <FlatList
           ref={flatListRef}
           data={allImagesState}
@@ -2031,7 +2035,8 @@ const ImagePreviewScreen = ({ route, navigation }) => {
           }}
           onMomentumScrollEnd={(e) => {
             const offsetX = e.nativeEvent.contentOffset.x;
-            const index = Math.round(offsetX / viewportW);
+            if (Math.abs(e.nativeEvent.layoutMeasurement.width-viewportW)>1) return;
+            const index = Math.max(0,Math.min(allImagesState.length-1,Math.round(offsetX / viewportW)));
             if (index !== currentImageIndex) {
               setCurrentImageIndex(index);
             }
@@ -2115,11 +2120,10 @@ const ImagePreviewScreen = ({ route, navigation }) => {
         />
         </View>
 
-      {/* 图片信息面板 */}
+      {!table && renderActions()}
+      </View>
+      </View>
       {renderImageInfo()}
-
-      {/* 底部操作栏 */}
-      {renderActions()}
 
       {/* 增强预设模态框 */}
       {renderEnhanceModal()}
@@ -2210,19 +2214,18 @@ const createStyles = (c) => StyleSheet.create({
     backgroundColor: '#000000', // 沉浸式照片画布：永远黑底，与主题无关
   },
 
-  // 头部：iOS Photos 风格磨砂玻璃 chrome（BlurView 提供半透明 + 模糊照片底）。
-  // 文字/图标固定白色，与系统主题无关；BlurView 之前是 rgba(28,28,30,0.9) 兜底色。
-  // 此处不再写 backgroundColor —— AnimatedBlurView 自身处理底色 + reducedTransparencyFallback。
+  // Keep the canvas and its controls dark across both themes.
   header: {
-    height: 56,
+    marginHorizontal:8,marginVertical:5,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 8,
   },
   headerButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2241,7 +2244,7 @@ const createStyles = (c) => StyleSheet.create({
   },
   headerCategory: {
     fontSize: 12,
-    color: '#8E8E93',
+    color: '#CDD3DD',
     marginTop: 2,
   },
 
@@ -2251,30 +2254,25 @@ const createStyles = (c) => StyleSheet.create({
     position: 'relative',
   },
   imagePage: {
-    width: SCREEN_WIDTH,
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
   },
   imagePageClip: {
-    width: SCREEN_WIDTH,
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
   imageWrap: {
-    width: SCREEN_WIDTH,
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
   },
   image: {
-    width: SCREEN_WIDTH,
     height: '100%',
   },
   imagePlaceholder: {
-    width: SCREEN_WIDTH,
     height: '100%',
     backgroundColor: '#1C1C1E', // 位于黑色图片画布内：占位永远深灰，与主题无关
     justifyContent: 'center',
@@ -2302,7 +2300,7 @@ const createStyles = (c) => StyleSheet.create({
     marginLeft: 4,   // ▶ 视觉居中微调
   },
   placeholderText: {
-    color: '#8E8E93',
+    color: '#CDD3DD',
     fontSize: 14,
   },
 
@@ -2317,7 +2315,7 @@ const createStyles = (c) => StyleSheet.create({
     backgroundColor: c.card,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    maxHeight: SCREEN_HEIGHT * 0.72,
+    maxHeight: '72%',
   },
   infoPanelHeader: {
     flexDirection: 'row',
@@ -2405,17 +2403,18 @@ const createStyles = (c) => StyleSheet.create({
   // 操作栏：iOS Photos 磨砂玻璃 chrome；BlurView 自带半透明 + 模糊，不设 backgroundColor。
   // 顶部 hairline 保留（iOS toolbar 标志性分隔线），用半透明白以适配深色 blur 底。
   actionsBar: {
+    alignSelf:'center',width:'96%',maxWidth:680,marginVertical:6,
     position: 'relative',
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255, 255, 255, 0.15)',
     paddingTop: 10,
-    paddingBottom: 16,
-    paddingHorizontal: 8,
+    paddingBottom: 8,
+    paddingHorizontal: 4,
     justifyContent: 'space-around',
   },
   actionButton: {
-    flex: 1,
+    flexGrow:1,minWidth:48,minHeight:48,justifyContent:"center",
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 2,
@@ -2437,6 +2436,7 @@ const createStyles = (c) => StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContainer: {
+    ...shell.sheet,
     backgroundColor: c.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

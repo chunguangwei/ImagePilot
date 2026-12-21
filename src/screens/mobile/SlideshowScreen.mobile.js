@@ -12,6 +12,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { NativeModules, Platform } from 'react-native';
 import Video from 'react-native-video';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {GlassBackdrop,shell} from '../../ui/adaptive/Adaptive';
 import { getUri, logger } from '../../adapters/WebAdapters';
 import VIcon from '../../components/shared/VIcon';
 
@@ -24,7 +26,10 @@ const SPEEDS = [2000, 3000, 5000];
 
 export default function SlideshowScreen({ navigation, route }) {
   const { t } = useTranslation('common');
-  const { width: winW } = useWindowDimensions();
+  const {width}=useWindowDimensions();
+  const [winW,setWinW]=useState(width);
+  const insets=useSafeAreaInsets();
+  const side=Math.max(insets.left,insets.right,10,(winW-520)/2);
   const all = Array.isArray(route?.params?.images) ? route.params.images : [];
   // 视频混播：视频原地播放至结束自动下一张（有背景乐时视频静音，避免两路声音打架）
   const images = useMemo(() => all.filter(Boolean), [all]);
@@ -158,7 +163,7 @@ export default function SlideshowScreen({ navigation, route }) {
   const uri = getUri(img) || img?.uri;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={e=>setWinW(e.nativeEvent.layout.width)}>
       <StatusBar hidden />
       <TouchableOpacity
         style={StyleSheet.absoluteFill}
@@ -208,7 +213,7 @@ export default function SlideshowScreen({ navigation, route }) {
       {controlsVisible && (
         <>
           {/* 顶部：关闭 + 进度 */}
-          <View style={styles.topBar}>
+          <View style={[styles.topBar,shell.glass,{top:insets.top+6,left:side,right:side}]}><GlassBackdrop dark/>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <VIcon name="close" size={24} emoji="✕" />
             </TouchableOpacity>
@@ -221,7 +226,7 @@ export default function SlideshowScreen({ navigation, route }) {
             </TouchableOpacity>
           </View>
           {/* 底部：上一张 / 播放暂停 / 下一张 */}
-          <View style={styles.bottomBar}>
+          <View style={[styles.bottomBar,shell.glass,{bottom:insets.bottom+6,left:side,right:side}]}><GlassBackdrop dark/>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.previousPhoto')} onPress={() => goTo(index - 1)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <VIcon name="play-skip-back" size={26} emoji="⏮" />
             </TouchableOpacity>
@@ -244,13 +249,13 @@ const styles = StyleSheet.create({
   topBar: {
     position: 'absolute', top: 0, left: 0, right: 0,
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingTop: 54, paddingHorizontal: 22, paddingBottom: 12,
+    minHeight:54,paddingHorizontal:22,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   bottomBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center',
-    paddingBottom: 44, paddingTop: 14,
+    minHeight:54,
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   ctrlText: { color: '#FFFFFF', fontSize: 20, fontWeight: '600' },

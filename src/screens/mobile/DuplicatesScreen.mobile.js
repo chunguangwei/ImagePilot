@@ -185,7 +185,7 @@ export default function DuplicatesScreen({ navigation }) {
             data={groups}
             keyExtractor={(g) => g.key}
             renderItem={renderGroup}
-            contentContainerStyle={{ padding: 12, paddingBottom: 90 }}
+            contentContainerStyle={{ width:'100%', maxWidth:760, alignSelf:'center', padding: 12, paddingBottom: 90 }}
           />
           {/* 底部一键清理 */}
           <View style={[styles.bottomBar, { backgroundColor: c.card, borderTopColor: c.separator }]}>

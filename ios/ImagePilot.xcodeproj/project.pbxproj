@@ -32,6 +32,7 @@
 		A82C43BF5DA72167AABCB3F8 /* HapticsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1AD126DC3B93B4FCDF6317 /* HapticsModule.swift */; };
 		A85C6EC974C80DD46E0C646A /* Message.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3672EE85654670936EC65E7 /* Message.swift */; };
 		B7908FA00F04119B7EF84D0C /* HapticsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 0B45F464BEB95DC426F8DE84 /* HapticsModule.m */; };
+		AE7908FA00F04119B7EF8401 /* ImagePilot/AdaptiveViews.m in Sources */ = {isa = PBXBuildFile; fileRef = AE7908FA00F04119B7EF8402 /* ImagePilot/AdaptiveViews.m */; };
 		B897A3885E3FAD2A17D2F937 /* CLiteRTLM.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = B8013F97C0699C16B0B0F64E /* CLiteRTLM.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CC9C52E256B3EC0866C60C2E /* ModelInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D8DEFB38513FA015C69B586 /* ModelInfo.swift */; };
 		D1282F25DC05446EE8BF4420 /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94F4697D0D0A003E50B6DE7 /* Engine.swift */; };
@@ -71,6 +72,7 @@
 		033E130F6EC715875622AAD0 /* ToolManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ToolManager.swift; path = LiteRTLM/swift/ToolManager.swift; sourceTree = SOURCE_ROOT; };
 		05E5EEA0BFBBD9DAA5EA0AFA /* Config.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Config.swift; path = LiteRTLM/swift/Config.swift; sourceTree = SOURCE_ROOT; };
 		0B45F464BEB95DC426F8DE84 /* HapticsModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = ImagePilot/HapticsModule.m; sourceTree = "<group>"; };
+		AE7908FA00F04119B7EF8402 /* ImagePilot/AdaptiveViews.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = ImagePilot/AdaptiveViews.m; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* ImagePilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ImagePilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FAF1A68108700A75B9A /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = ImagePilot/AppDelegate.h; sourceTree = "<group>"; };
 		13B07FB01A68108700A75B9A /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = ImagePilot/AppDelegate.mm; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				889EBAA3471FD175F07FEFC9 /* PhotoKitImageLoader.m */,
 				7C1AD126DC3B93B4FCDF6317 /* HapticsModule.swift */,
 				0B45F464BEB95DC426F8DE84 /* HapticsModule.m */,
+				AE7908FA00F04119B7EF8402 /* ImagePilot/AdaptiveViews.m */,
 				1B738912783C2215E767DD79 /* LiteRTLMModule.swift */,
 				D4A212CD2BD5B81A3CB82B10 /* LiteRTLMModule.m */,
 			);
@@ -518,6 +521,7 @@
 				D6654B6EFE0A9494E3E6610C /* PhotoKitImageLoader.m in Sources */,
 				A82C43BF5DA72167AABCB3F8 /* HapticsModule.swift in Sources */,
 				B7908FA00F04119B7EF84D0C /* HapticsModule.m in Sources */,
+				AE7908FA00F04119B7EF8401 /* ImagePilot/AdaptiveViews.m in Sources */,
 				F37996C443ACD05106A96928 /* LiteRTLMModule.swift in Sources */,
 				7D03621ACEDDFF968D08330B /* LiteRTLMModule.m in Sources */,
 				898E503C301C8EADA1D69AF0 /* Config.swift in Sources */,
@@ -604,7 +608,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				DEVELOPMENT_TEAM = CCTFP9X3SW;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -618,7 +622,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.6;
+				MARKETING_VERSION = 1.6.7;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -639,7 +644,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				DEVELOPMENT_TEAM = CCTFP9X3SW;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -652,7 +657,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.6;
+				MARKETING_VERSION = 1.6.7;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

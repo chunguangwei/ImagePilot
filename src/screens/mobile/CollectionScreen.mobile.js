@@ -1,3 +1,4 @@
+import {useGrid} from '../../ui/adaptive/useGrid';
 /**
  * CollectionScreen —— 通用照片集合网格页
  *
@@ -7,7 +8,7 @@
  */
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, FlatList, Image, StyleSheet, useWindowDimensions,
+  View, Text, TouchableOpacity, FlatList, Image, StyleSheet,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView, Icon, getUri } from '../../adapters/WebAdapters';
@@ -18,15 +19,13 @@ import VIcon from '../../components/shared/VIcon';
 import UnifiedDataService from '../../services/UnifiedDataService';
 import { Alert } from 'react-native';
 
-const COLS = 3;
 const PAD = 8;
 const GAP = 2;
 
 export default function CollectionScreen({ navigation, route }) {
   const { t } = useTranslation('common');
   const c = useIosColors();
-  const { width: winW } = useWindowDimensions();
-  const itemSize = (winW - PAD * 2 - GAP * (COLS - 1)) / COLS;
+  const {columns:COLS,size:itemSize,listProps} = useGrid(PAD,GAP,false);
 
   const title = route?.params?.title || t('collection.defaultTitle', { defaultValue: '照片集合' });
   const subtitle = route?.params?.subtitle || '';
@@ -137,7 +136,8 @@ export default function CollectionScreen({ navigation, route }) {
         data={images}
         keyExtractor={(item, idx) => String(item.id || idx)}
         renderItem={renderItem}
-        numColumns={COLS}
+        key={COLS}
+          {...listProps(images.length)}
         contentContainerStyle={{ padding: PAD }}
       />
       <CategoryPickerOverlay

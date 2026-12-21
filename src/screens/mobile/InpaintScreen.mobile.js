@@ -1,3 +1,4 @@
+import {fitCanvas} from '../../ui/adaptive/geometry';
 /**
  * InpaintScreen（移动版）— AI 物体消除（MI-GAN，设备端，离线）
  *
@@ -11,7 +12,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Dimensions, PanResponder, ActivityIndicator, StatusBar } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, useWindowDimensions, PanResponder, ActivityIndicator, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { RNFS, Alert, logger, SafeAreaView } from '../../adapters/WebAdapters';
@@ -24,7 +25,8 @@ export default function InpaintScreen({ route, navigation }) {
   const c = useIosColors();
   const styles = useMemo(() => createStyles(c), [c]);
   const imageUri = route?.params?.imageUri;
-  const win = Dimensions.get('window');
+  const win = useWindowDimensions();
+  const [bounds,setBounds] = useState(null);
 
   const BRUSHES = useMemo(() => ([
     { key: 'fine', label: t('inpaint.brushFine'), value: 14 },
@@ -32,7 +34,7 @@ export default function InpaintScreen({ route, navigation }) {
     { key: 'coarse', label: t('inpaint.brushCoarse'), value: 42 },
   ]), [t]);
 
-  const [disp, setDisp] = useState(null); // 图像显示尺寸 {w,h}
+  const [natural, setNatural] = useState(null); // 图像显示尺寸 {w,h}
   const [strokes, setStrokes] = useState([]); // [{ brushRadius, points:[{x,y}] }]
   const [brush, setBrush] = useState(26);
   const [busy, setBusy] = useState(false);
@@ -49,17 +51,29 @@ export default function InpaintScreen({ route, navigation }) {
   const resultRef = useRef(resultUri); resultRef.current = resultUri;
   const curRef = useRef(null);
 
-  const maxW = win.width;
-  const maxH = win.height - (insets.top + insets.bottom) - 280;
+  const maxW = bounds?.width ?? (win.width - insets.left - insets.right);
+  const maxH = bounds?.height ?? (win.height - insets.top - insets.bottom - 280);
 
+  const disp=useMemo(()=>fitCanvas(maxW,maxH,natural),[maxW,maxH,natural]);
   useEffect(() => {
     if (!imageUri) { setError(t('inpaint.noImage')); return; }
     Image.getSize(
       imageUri,
-      (w, h) => { const s = Math.min(maxW / w, maxH / h); setDisp({ w: Math.round(w * s), h: Math.round(h * s) }); },
+      (w,h)=>setNatural({w,h}),
       () => setError(t('inpaint.cannotReadSize')),
     );
   }, [imageUri]);
+
+  const previous=useRef(null);
+  React.useLayoutEffect(()=>{
+    const old=previous.current;
+    previous.current=disp;
+    if (!old||!disp) return;
+    curRef.current=null;
+    const sx=disp.w/old.w,sy=disp.h/old.h;
+    setStrokes(list=>list.map(st=>({...st,brushRadius:st.brushRadius*sx,
+      points:st.points.map(p=>({x:p.x*sx,y:p.y*sy}))})));
+  },[disp]);
 
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => !resultRef.current && !busyRef.current,
@@ -140,7 +154,7 @@ export default function InpaintScreen({ route, navigation }) {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.canvasWrap}>
+      <View style={styles.canvasWrap} onLayout={e=>setBounds(e.nativeEvent.layout)}>
         {error ? (
           <Text style={styles.err}>{error}</Text>
         ) : !disp ? (

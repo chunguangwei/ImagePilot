@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
   SafeAreaView,
   PanResponder,
   Animated,
@@ -20,7 +20,7 @@ import ImageEnhanceService from '../../services/ImageEnhanceService';
 import { isLocalPreset, enhanceImageLocally, supportsDepth, DEPTH_PRESETS, blendSuperResWithOriginal } from '../../services/enhance/localEnhance';
 import DepthSlider from '../../components/shared/DepthSlider';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
 
 /**
  * 处理中遮罩：spinner + 进度文案 + 经过秒数；顶栏的 ← 保持可用，可随时退出。
@@ -58,6 +58,9 @@ function ProcessingOverlay({ processing, failed, loadingEnhanced, currentResult,
 export default function EnhanceResultScreen({ route, navigation }) {
   const { t, i18n } = useTranslation('common');
   const c = useIosColors();
+  const windowSize=useWindowDimensions();
+  const [canvas,setCanvas]=useState(null);
+  const SCREEN_WIDTH=canvas?.width||windowSize.width;
   const styles = useMemo(() => createStyles(c), [c]);
   const {
     presetName: routePresetName,
@@ -664,7 +667,7 @@ export default function EnhanceResultScreen({ route, navigation }) {
         Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
       }
     },
-  }), [goPrev, goNext, translateX]);
+  }), [goPrev, goNext, translateX, SCREEN_WIDTH]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -685,7 +688,7 @@ export default function EnhanceResultScreen({ route, navigation }) {
       </View>
 
       {/* 图片区域 */}
-      <View style={styles.imageContainer} {...panResponder.panHandlers}>
+      <View style={styles.imageContainer} onLayout={e=>setCanvas(e.nativeEvent.layout)} {...panResponder.panHandlers}>
         {current ? (() => {
           const originalUri = getUri(current) || current.uri;
           const displayUri = enhancedReady && showEnhanced
@@ -727,7 +730,7 @@ export default function EnhanceResultScreen({ route, navigation }) {
       {depthable && enhancedReady && !processing && !isSaving && (
         <View style={styles.depthRow}>
           <Text style={styles.depthLabel} numberOfLines={1}>{t('enhanceResult.depth', { defaultValue: '修图深度' })}</Text>
-          <DepthSlider value={depth} onChange={setDepth} onComplete={onDepthComplete} trackWidth={SCREEN_WIDTH - 190} />
+          <DepthSlider value={depth} onChange={setDepth} onComplete={onDepthComplete} trackWidth={Math.max(48,SCREEN_WIDTH - 190)} />
           <Text style={styles.depthValue}>{Math.round(depth * 100)}%</Text>
         </View>
       )}
@@ -790,8 +793,8 @@ const createStyles = (c) => StyleSheet.create({
   title: { color: '#fff', fontSize: 16, fontWeight: '600', flex: 1, textAlign: 'center' },
   progress: { color: '#8E8E93', fontSize: 14, width: 64, textAlign: 'right' },
   imageContainer: { flex: 1, position: 'relative', justifyContent: 'center', alignItems: 'center' },
-  image: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.7 },
-  imagePlaceholder: { width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.7, justifyContent: 'center', alignItems: 'center' },
+  image: { width:'100%',height:'100%' },
+  imagePlaceholder: { width:'100%',height:'100%', justifyContent: 'center', alignItems: 'center' },
   placeholderText: { color: '#8E8E93' },
   processingOverlay: {
     position: 'absolute', left: 0, right: 0, top: 0, bottom: 0,
@@ -801,8 +804,8 @@ const createStyles = (c) => StyleSheet.create({
   processingText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   processingSub: { color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 4, fontVariant: ['tabular-nums'] },
   processingHint: { color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 10 },
-  leftZone: { position: 'absolute', left: 0, top: 0, bottom: 0, width: SCREEN_WIDTH / 2, zIndex: 1 },
-  rightZone: { position: 'absolute', right: 0, top: 0, bottom: 0, width: SCREEN_WIDTH / 2, zIndex: 1 },
+  leftZone: { position: 'absolute', left: 0, top: 0, bottom: 0, width:'50%', zIndex: 1 },
+  rightZone: { position: 'absolute', right: 0, top: 0, bottom: 0, width:'50%', zIndex: 1 },
   // 深度拉杆行：label + 滑杆 + 百分比，黑底白字与整页 chrome 一致
   depthRow: {
     flexDirection: 'row', alignItems: 'center',

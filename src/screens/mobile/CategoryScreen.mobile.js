@@ -20,7 +20,6 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Dimensions,
   useWindowDimensions,
   ActivityIndicator,
   Share,
@@ -51,14 +50,12 @@ import { getColorNameTranslation, getOrientationNameTranslation, getCameraSettin
 import { useIosColors } from '../../ui/ios/theme';
 import Haptics from '../../utils/haptics';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import {GlassBackdrop,shell,useLayout} from '../../ui/adaptive/Adaptive';
+import {cellSize,photoColumns} from '../../ui/adaptive/geometry';
 
 // 时间轴网格（HIG iOS 相册 3 列；用 gap 公式统一边距/间隙）
-const GRID_COLUMNS = 3;
 const GRID_PADDING = 8;        // timelineContainer 左右 padding
 const GRID_GAP = 2;            // 单元格之间 + 行之间 gap
-const TIMELINE_ITEM_SIZE =
-  (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
 
 // Unchanged thumbnails keep their native image views during range updates.
 const TimelinePhoto = React.memo(function TimelinePhoto({
@@ -145,10 +142,10 @@ const CategoryScreen = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(c), [c]);
 
-  // 响应式网格尺寸：折叠屏「折叠↔展开」时窗口宽度会变，用 useWindowDimensions 实时重算单元尺寸。
-  // （模块级 TIMELINE_ITEM_SIZE 是加载时的一次性快照，折叠屏切换不更新 → 图片大小不跟着变小的 bug。）
-  const { width: winW } = useWindowDimensions();
-  const gridItemSize = (winW - GRID_PADDING * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
+  const {width:winW} = useWindowDimensions();
+  const [timelineWidth,setTimelineWidth] = useState(0);
+  const gridWidth=timelineWidth || winW-insets.left-insets.right;
+  const gridItemSize=cellSize(gridWidth,photoColumns(gridWidth),GRID_PADDING,GRID_GAP);
 
   // ==================== 路由参数 ====================
   // 统一使用 filterType 和 filterValue，从旧参数推导（过渡期）
@@ -181,6 +178,13 @@ const CategoryScreen = ({ route, navigation }) => {
   
   // ==================== 状态管理 ====================
   const [images, setImages] = useState([]);
+  const {fold, sheet} = useLayout();
+  // The staging tab already lives inside the tab navigator's content pane.
+  const companion = route.name === 'Category' ? fold : null;
+  const [visibleDate, setVisibleDate] = useState(null);
+  const trackDate = useCallback(({viewableItems}) => {
+    if (viewableItems.length) setVisibleDate(viewableItems[0].item);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   
@@ -220,7 +224,8 @@ const CategoryScreen = ({ route, navigation }) => {
     isSelected:id=>UnifiedDataService.isImageSelected(id),
     setSelected:(id,value)=>GlobalImageCache.setImageSelectionBatch([id],value),
     onChange:count=>{GlobalImageCache.notifySelectionListeners();setSelectionMode(true);setSelectedCount(count);},listRef:flatListRef,
-    onRefresh:()=>onRefresh(),bottomInset:selectionMode?selectionBarHeight:0});
+    onRefresh:()=>onRefresh(),bottomInset:selectionMode?selectionBarHeight+insets.bottom+6:0});
+  React.useLayoutEffect(()=>{rangeSelection.reset();},[gridWidth,rangeSelection.reset]);
   const resetSelectionRef=useRef(null);
   resetSelectionRef.current=()=>{
     rangeSelection.reset();
@@ -1763,7 +1768,8 @@ const CategoryScreen = ({ route, navigation }) => {
     const actions = screenConfig.actionButtons;
 
     return (
-      <View onLayout={event=>setSelectionBarHeight(event.nativeEvent.layout.height)} style={[styles.actionBar, { paddingBottom: 8 + insets.bottom }]}>
+      <View onLayout={event=>setSelectionBarHeight(event.nativeEvent.layout.height)} style={[styles.actionBar,shell.glass,{bottom:insets.bottom+6,left:Math.max(8,(gridWidth-640)/2),right:Math.max(8,(gridWidth-640)/2),paddingBottom:8}]}>
+        <GlassBackdrop/>
         {actions.map(action => {
           const tint = action.danger ? c.danger : c.accent;
           const iconName = ACTION_ICONS[action.iconKey] || null;
@@ -1811,7 +1817,7 @@ const CategoryScreen = ({ route, navigation }) => {
         onRequestClose={closeEnhanceModal}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, sheet]}>
             {/* 标题栏 */}
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('category.enhanceMenu').replace(' ›', '')}</Text>
@@ -1893,6 +1899,11 @@ const CategoryScreen = ({ route, navigation }) => {
       <View style={{flex:1}} {...rangeSelection.containerProps}>
       <FlatList
         {...rangeSelection.listProps}
+        onViewableItemsChanged={trackDate}
+        onLayout={event=>{
+          setTimelineWidth(event.nativeEvent.layout.width);
+          rangeSelection.listProps.onLayout(event);
+        }}
         extraData={{selectionMode,selectedCount,revision:rangeSelection.revision}}
         ref={flatListRef}
         data={Object.keys(groupedImages)}
@@ -1991,7 +2002,7 @@ const CategoryScreen = ({ route, navigation }) => {
             </View>
           );
         }}
-        contentContainerStyle={[styles.timelineContainer,{paddingBottom:selectionBarHeight+GRID_PADDING}]}
+        contentContainerStyle={[styles.timelineContainer,{paddingBottom:selectionBarHeight+GRID_PADDING+insets.bottom+6}]}
         refreshing={refreshing}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={rangeSelection.listProps.onRefresh} enabled={!rangeSelection.active} />}
         ListEmptyComponent={renderEmpty}
@@ -2044,7 +2055,7 @@ const CategoryScreen = ({ route, navigation }) => {
         onRequestClose={closeCategoryModal}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <View style={[styles.modalContainer, sheet]}>
             {/* 标题栏 */}
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('category.selectCategoryTitle')}</Text>
@@ -2103,8 +2114,21 @@ const CategoryScreen = ({ route, navigation }) => {
     );
   }
 
+  const cover = companion && (groupedImages[visibleDate]?.[0] || images[0]);
+  const coverUri = cover && getUri(cover);
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: c.groupedBg }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: c.groupedBg, flexDirection: companion?.vertical ? 'row' : 'column' }]}>
+      {companion && (
+        <View style={[{backgroundColor:'#111317'}, companion.vertical
+          ? {width: Math.max(1, companion.first - insets.left), marginRight: companion.gap}
+          : {height: Math.max(1, companion.first - insets.top), marginBottom: companion.gap}]}>
+          {coverUri && <TouchableOpacity style={{flex:1}} accessibilityRole="button" accessibilityLabel={getPageTitle()}
+            onPress={() => onPressImage(cover)}>
+            <Image style={{flex:1}} resizeMode="contain" source={{uri:coverUri}} />
+          </TouchableOpacity>}
+        </View>
+      )}
+      <View key="timeline" style={{flex:1}}>
       {/* 顶部导航栏 */}
       <View style={[styles.header, { backgroundColor: c.card, borderBottomColor: c.separator, borderBottomWidth: 0.5 }]}>
         {selectionMode ? renderTopBar() : (<>
@@ -2116,7 +2140,7 @@ const CategoryScreen = ({ route, navigation }) => {
             navigation.navigate('Home');
           }
         }} style={styles.backButton}>
-          <Text style={styles.backIcon}>‹</Text>
+          {CatIonicons?<CatIonicons name="chevron-back" size={26} color={c.readableAccent}/>:<Text style={styles.backIcon}>‹</Text>}
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: c.label }]}>{getPageTitle()}</Text>
         {/* 右上角 选择/完成 入口（与长按等价） */}
@@ -2217,6 +2241,7 @@ const CategoryScreen = ({ route, navigation }) => {
       {/* AI 分类全局进度胶囊：跨页面存活（store 驱动），不挡操作 */}
       <ClassifyProgressPill bottom={96} />
       {reclassification.picker}
+      </View>
     </SafeAreaView>
   );
 };
@@ -2241,8 +2266,8 @@ const createStyles = (c) => StyleSheet.create({
     paddingHorizontal: 8,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2304,14 +2329,13 @@ const createStyles = (c) => StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    backgroundColor: c.card,
-    paddingTop: 10,
-    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingHorizontal: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: c.separator,
   },
   actionButton: {
-    flex: 1,
+    flex: 1,minHeight:48,
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 2,
@@ -2403,9 +2427,7 @@ const createStyles = (c) => StyleSheet.create({
      gap: GRID_GAP, // RN 0.71+ 原生支持；同时控制列间距 + 行间距
    },
   timelineItem: {
-    width: TIMELINE_ITEM_SIZE,  // 3 列：(SCREEN_WIDTH - padding*2 - gap*(COLS-1)) / COLS
-    height: TIMELINE_ITEM_SIZE, // 正方形
-    borderRadius: 8,
+    borderRadius: 5,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -2498,6 +2520,7 @@ const createStyles = (c) => StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContainer: {
+    ...shell.sheet,
     backgroundColor: c.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

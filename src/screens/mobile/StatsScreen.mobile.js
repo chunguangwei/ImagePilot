@@ -131,7 +131,7 @@ export default function StatsScreen({ navigation }) {
       {loading || !stats ? (
         <View style={styles.center}><ActivityIndicator color={c.accent || '#007AFF'} /></View>
       ) : (
-        <ScrollView style={{ backgroundColor: c.groupedBg || '#F2F2F7' }} contentContainerStyle={{ padding: 12, paddingBottom: 32 }}>
+        <ScrollView style={{ backgroundColor: c.groupedBg || '#F2F2F7' }} contentContainerStyle={{ width:'100%', maxWidth:760, alignSelf:'center', padding: 12, paddingBottom: 32 }}>
           <View ref={shotRef} collapsable={false} style={{ backgroundColor: c.groupedBg || '#F2F2F7' }}>
           {/* 总览 */}
           <Card>

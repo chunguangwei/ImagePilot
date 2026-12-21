@@ -14,14 +14,14 @@ import {
   TouchableOpacity,
   Animated,
   Easing,
-  Dimensions,
+
 } from 'react-native';
 
 const BG = '#03060B';        // 深空黑（贴合核心图底色）
 const ACCENT = '#3DD4D0';    // 品牌青蓝
 
 const COMPASS = require('../assets/splash-compass.png');
-const { width: SCREEN_W } = Dimensions.get('window');
+import {useSplashLayout} from '../ui/adaptive/useSplashLayout';
 
 const PHOTO_COUNT = 8;       // 飞入的照片卡片数量
 const SPARK_COUNT = 10;      // 背景微光点
@@ -39,6 +39,7 @@ export default function SplashLoading({
   skippable = false,    // 是否显示「跳过」按钮，允许用户提前进入
   skipAfterMs = 1200,   // 多少毫秒后出现跳过按钮
 }) {
+  const {size, compact, frame, skip} = useSplashLayout();
   const breathe = useRef(new Animated.Value(0)).current; // 中心辉光呼吸
   const spin = useRef(new Animated.Value(0)).current;    // 罗盘极缓自转
   const fade = useRef(new Animated.Value(0)).current;    // 文案渐显
@@ -57,7 +58,7 @@ export default function SplashLoading({
     () =>
       Array.from({ length: PHOTO_COUNT }).map((_, i) => {
         const angle = (i / PHOTO_COUNT) * Math.PI * 2 + rand(-0.35, 0.35);
-        const startR = rand(SCREEN_W * 0.5, SCREEN_W * 0.72); // 起始离中心半径（远）
+        const startR = rand(0.5, 0.72); // 起始离中心半径（远）
         return {
           progress: new Animated.Value(0),
           angle,
@@ -77,8 +78,8 @@ export default function SplashLoading({
     () =>
       Array.from({ length: SPARK_COUNT }).map(() => ({
         twinkle: new Animated.Value(Math.random()),
-        x: rand(-SCREEN_W * 0.45, SCREEN_W * 0.45),
-        y: rand(-260, 260),
+        x: rand(-0.45, 0.45),
+        y: rand(-0.45, 0.45),
         size: rand(1.5, 3),
         dur: Math.round(rand(1200, 2600)),
       })),
@@ -160,7 +161,7 @@ export default function SplashLoading({
     <View style={styles.root}>
       {/* 右上角：跳过 + 倒计时 */}
       {skippable && canSkip && (
-        <TouchableOpacity style={styles.skipBtn} activeOpacity={0.8} onPress={finish}>
+        <TouchableOpacity style={[styles.skipBtn, skip]} accessibilityRole="button" hitSlop={{top:6,bottom:6,left:4,right:4}} activeOpacity={0.8} onPress={finish}>
           <Text style={styles.skipText}>跳过{remain > 0 ? ` ${remain}s` : ''}</Text>
         </TouchableOpacity>
       )}
@@ -169,7 +170,8 @@ export default function SplashLoading({
       <View pointerEvents="none" style={styles.gridGlowA} />
       <View pointerEvents="none" style={styles.gridGlowB} />
 
-      <View style={styles.stage}>
+      <View style={[styles.content, frame]}>
+      <View style={[styles.stage,{width:size,height:size}]}>
         {/* 背景微光点 */}
         {sparks.map((s, i) => (
           <Animated.View
@@ -182,22 +184,22 @@ export default function SplashLoading({
                 height: s.size,
                 borderRadius: s.size,
                 opacity: s.twinkle,
-                transform: [{ translateX: s.x }, { translateY: s.y }],
+                transform: [{ translateX: s.x * frame.width }, { translateY: s.y * frame.height }],
               },
             ]}
           />
         ))}
 
         {/* 三层柔光 halo（假径向渐变，中心亮、向外快速衰减） */}
-        <Animated.View pointerEvents="none" style={[styles.glowOuter, { opacity: glowOuterOp, transform: [{ scale: glowScale }] }]} />
-        <Animated.View pointerEvents="none" style={[styles.glowMid, { opacity: glowMidOp, transform: [{ scale: glowScale }] }]} />
-        <Animated.View pointerEvents="none" style={[styles.glowInner, { opacity: glowInnerOp, transform: [{ scale: glowScale }] }]} />
+        <Animated.View pointerEvents="none" style={[styles.glowOuter, { width:size*1.34,height:size*1.34,opacity: glowOuterOp, transform: [{ scale: glowScale }] }]} />
+        <Animated.View pointerEvents="none" style={[styles.glowMid, { width:size*0.94,height:size*0.94,opacity: glowMidOp, transform: [{ scale: glowScale }] }]} />
+        <Animated.View pointerEvents="none" style={[styles.glowInner, { width:size*0.62,height:size*0.62,opacity: glowInnerOp, transform: [{ scale: glowScale }] }]} />
 
         {/* 照片卡片：从后方飞向中心，由远及近放大，最后被吸入消失 */}
         {photos.map((p, i) => {
           const r = p.progress.interpolate({ inputRange: [0, 1], outputRange: [p.startR, 0] });
-          const tx = Animated.multiply(r, Math.cos(p.angle));
-          const ty = Animated.multiply(r, Math.sin(p.angle));
+          const tx = Animated.multiply(r, Math.cos(p.angle) * frame.width);
+          const ty = Animated.multiply(r, Math.sin(p.angle) * frame.height);
           const scale = p.progress.interpolate({ inputRange: [0, 0.2, 0.72, 1], outputRange: [0.32, 0.7, 1.0, 0.1] });
           const opacity = p.progress.interpolate({ inputRange: [0, 0.12, 0.74, 1], outputRange: [0, 0.95, 0.9, 0] });
           const rot = p.progress.interpolate({ inputRange: [0, 1], outputRange: [`${p.rotFrom}deg`, '0deg'] });
@@ -222,20 +224,21 @@ export default function SplashLoading({
         <Animated.Image
           source={COMPASS}
           resizeMode="contain"
-          style={[styles.compass, { transform: [{ scale: compassScale }, { rotate }] }]}
+          style={[styles.compass, { width:size,height:size,transform: [{ scale: compassScale }, { rotate }] }]}
         />
       </View>
 
       {/* 品牌名 + 标语 */}
-      <Animated.View style={[styles.textWrap, { opacity: fade }]}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.tagline}>{tagline}</Text>
+      <Animated.View style={[styles.textWrap, { opacity: fade, marginTop:compact?14:38 }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title,compact && {fontSize:22,marginBottom:5}]}>{title}</Text>
+        <Text numberOfLines={2} adjustsFontSizeToFit style={styles.tagline}>{tagline}</Text>
       </Animated.View>
+      </View>
     </View>
   );
 }
 
-const COMPASS_SIZE = 188;
+
 
 // 卡片配色微变（青/暖/中性），统一低饱和，避免花
 const PHOTO_TINTS = [
@@ -245,15 +248,16 @@ const PHOTO_TINTS = [
 ];
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: BG, overflow: 'hidden' },
+  content: {alignItems:'center', justifyContent:'center'},
   gridGlowA: { position: 'absolute', top: -120, left: -80, width: 320, height: 320, borderRadius: 320, backgroundColor: 'rgba(61,212,208,0.06)' },
   gridGlowB: { position: 'absolute', bottom: -140, right: -90, width: 340, height: 340, borderRadius: 340, backgroundColor: 'rgba(61,212,208,0.05)' },
-  stage: { width: 300, height: 300, alignItems: 'center', justifyContent: 'center', marginBottom: 28 },
+  stage: { alignItems: 'center', justifyContent: 'center' },
   spark: { position: 'absolute', backgroundColor: ACCENT },
   glowOuter: { position: 'absolute', width: 252, height: 252, borderRadius: 252, backgroundColor: ACCENT },
   glowMid: { position: 'absolute', width: 176, height: 176, borderRadius: 176, backgroundColor: ACCENT },
   glowInner: { position: 'absolute', width: 116, height: 116, borderRadius: 116, backgroundColor: ACCENT },
-  compass: { position: 'absolute', width: COMPASS_SIZE, height: COMPASS_SIZE },
+  compass: { position: 'absolute' },
   photo: {
     position: 'absolute',
     borderRadius: 6,
@@ -270,8 +274,7 @@ const styles = StyleSheet.create({
   photoHorizon: { width: '78%', height: 1.5, marginBottom: 5, backgroundColor: 'rgba(255,255,255,0.45)' },
   skipBtn: {
     position: 'absolute',
-    top: 56,
-    right: 16,
+
     zIndex: 10,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -281,7 +284,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(180,235,232,0.4)',
   },
   skipText: { color: 'rgba(225,245,244,0.92)', fontSize: 13, fontWeight: '600', letterSpacing: 0.5 },
-  textWrap: { alignItems: 'center', position: 'absolute', bottom: 92 },
+  textWrap: { alignItems: 'center', paddingHorizontal:16 },
   title: { fontSize: 26, fontWeight: '600', color: '#F2FBFB', letterSpacing: 4, marginBottom: 10 },
-  tagline: { fontSize: 12.5, color: 'rgba(210,230,230,0.66)', letterSpacing: 1.5 },
+  tagline: { textAlign:'center', fontSize: 12.5, color: 'rgba(210,230,230,0.66)', letterSpacing: 1.5 },
 });

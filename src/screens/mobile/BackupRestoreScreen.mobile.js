@@ -163,7 +163,7 @@ export default function BackupRestoreScreen({ navigation }) {
         <View style={styles.headerRight} />
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ width:'100%', maxWidth:760, alignSelf:'center', padding: 16 }}>
         <Text style={[styles.tip, { color: c.secondaryLabel }]}>
           {t('backupRestore.intro')}
         </Text>
@@ -232,7 +232,7 @@ export default function BackupRestoreScreen({ navigation }) {
 // 强调蓝/危险红/成功绿等保留同一语义但走 c.accent / c.danger / c.success 通道。
 const createStyles = (c) => StyleSheet.create({
   container: { flex: 1 },
-  header: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   backIcon: { fontSize: 32, color: c.accent, fontWeight: 'bold' },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '600', textAlign: 'center' },
