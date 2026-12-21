@@ -1,0 +1,19 @@
+{
+  "version": "1.6.7",
+  "build": "40",
+  "bundleId": "com.chunguangwei.imagepilot",
+  "localizations": {
+    "zh-Hans": {
+      "subtitle": "本地AI分类与相册整理",
+      "promotionalText": "在 iPad 上边看大图边挑照片，或用 iPhone 横屏浏览相册。用 Gemma 2 在本机快速分类，再按自己的习惯调整分类规则。",
+      "description": "ImagePilot 帮你整理照片和视频。在 iPhone 上滑动多选，或在 iPad 上一边浏览缩略图，一边查看大图。\n\n【按内容整理】\n用 Gemma 2 在本机快速分类，把人物、美食、宠物、风景和文档等照片分开。Gemma 2 用于分类，不生成图片描述。你可以查看匹配详情，手动更正分类，也可以导出文本诊断。\n\n【按自己的习惯分类】\n可以修改内置规则、添加自定义分类，或恢复默认规则。支持自然语言规则的模型还可以参考你补充的场景和排除条件。修改规则后，只有主动重新分类才会改变已有结果。\n\n【找照片，挑照片】\n按城市、颜色和文件信息查找照片，对比相似照片，批量整理。还可以用滤镜和修图工具处理照片，制作回忆短片和相册报告。\n\n【管理数据】\n支持备份和恢复分类索引。部分本地模型需先联网下载，下载后识别在设备上进行。在线模型可选，仅在你选择使用时，相关图片才会发送给配置的服务商处理。",
+      "whatsNew": "• iPad 支持并排看图，点选左侧缩略图就能在右侧查看大图。\n• iPhone 横屏时导航移到侧边，照片网格会根据可用空间调整列数。\n• 导航栏和多选工具栏换上玻璃效果。开启“降低透明度”后，背景更实，文字更清楚。\n• 修图时转动设备，消除笔迹和文档裁剪框会跟着原图调整。\n• 修复横屏启动时的白边、文字重叠和反复转屏后倒计时重置的问题。\n\n已有分类和自定义规则会保留。"
+    },
+    "en-US": {
+      "subtitle": "Local AI photo organizer",
+      "promotionalText": "Pick photos side by side on iPad or browse in landscape on iPhone. Sort your library on device with Gemma 2 and adjust the rules to fit your albums.",
+      "description": "Organize photos and videos with ImagePilot. Drag to select multiple photos on iPhone or browse thumbnails alongside a larger preview on iPad.\n\nSORT BY CONTENT\nUse Gemma 2 to quickly sort portraits, food, pets, landscapes, documents and more on your device. Gemma 2 classifies images without generating captions. Check match details, correct a result by hand or export diagnostics as a text file.\n\nMAKE THE RULES YOUR OWN\nEdit built-in rules, create categories or restore defaults. Models that support natural language rules can use examples and exclusions you provide. Editing a rule leaves existing results in place until you choose to reclassify.\n\nFIND YOUR FAVORITES\nSearch by city, color or file information, compare similar shots and organize photos in batches. Edit photos, apply filters, create memory reels and explore album reports.\n\nMANAGE YOUR DATA\nBack up and restore your classification index. Some local models require an initial download. Recognition then runs on your device. Online models are optional. Images are sent to your configured provider only when you choose to use that service.",
+      "whatsNew": "• On iPad, tap a thumbnail on the left to see a larger preview on the right.\n• Turn your iPhone sideways to move navigation to the side. The photo grid adjusts to the available space.\n• Navigation and selection controls have a new glass finish. Turn on Reduce Transparency for a more solid background.\n• Eraser strokes and document crop handles stay aligned with the photo when you rotate your device.\n• Fixed white borders and overlapping text at launch. Rotating the device repeatedly no longer restarts the countdown.\n\nYour existing classifications and custom rules are preserved."
+    }
+  }
+}

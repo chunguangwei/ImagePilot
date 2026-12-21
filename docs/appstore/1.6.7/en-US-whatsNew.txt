@@ -1,0 +1,7 @@
+• On iPad, tap a thumbnail on the left to see a larger preview on the right.
+• Turn your iPhone sideways to move navigation to the side. The photo grid adjusts to the available space.
+• Navigation and selection controls have a new glass finish. Turn on Reduce Transparency for a more solid background.
+• Eraser strokes and document crop handles stay aligned with the photo when you rotate your device.
+• Fixed white borders and overlapping text at launch. Rotating the device repeatedly no longer restarts the countdown.
+
+Your existing classifications and custom rules are preserved.

@@ -1,0 +1,13 @@
+Organize photos and videos with ImagePilot. Drag to select multiple photos on iPhone or browse thumbnails alongside a larger preview on iPad.
+
+SORT BY CONTENT
+Use Gemma 2 to quickly sort portraits, food, pets, landscapes, documents and more on your device. Gemma 2 classifies images without generating captions. Check match details, correct a result by hand or export diagnostics as a text file.
+
+MAKE THE RULES YOUR OWN
+Edit built-in rules, create categories or restore defaults. Models that support natural language rules can use examples and exclusions you provide. Editing a rule leaves existing results in place until you choose to reclassify.
+
+FIND YOUR FAVORITES
+Search by city, color or file information, compare similar shots and organize photos in batches. Edit photos, apply filters, create memory reels and explore album reports.
+
+MANAGE YOUR DATA
+Back up and restore your classification index. Some local models require an initial download. Recognition then runs on your device. Online models are optional. Images are sent to your configured provider only when you choose to use that service.

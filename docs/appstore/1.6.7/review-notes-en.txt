@@ -1,0 +1,7 @@
+ImagePilot organizes photos and videos. No app account is required.
+
+Grant Photos access and open a category. On iPad, use a wide window and tap thumbnails to change the preview. On iPhone, rotate to landscape to see side navigation. Long-press a photo and drag across the grid to select multiple photos.
+
+Choose a local model in Settings. Some models need an initial download. Gemma 2 classifies photos on device without generating captions. Online processing is optional and sends selected images to the provider only when configured and chosen by the user.
+
+Editing category rules does not change saved results until the user chooses to reclassify. Predictions can be corrected manually. Open photo information to inspect matches and export text diagnostics.
