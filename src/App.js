@@ -44,6 +44,7 @@ import MomentsScreen from './screens/mobile/MomentsScreen.mobile';
 console.log('📦 App.js: CategoryScreen 导入成功');
 import ImagePreviewScreen from './screens/mobile/ImagePreviewScreen.mobile';
 console.log('📦 App.js: ImagePreviewScreen 导入成功');
+import { AppUpdateProvider } from './components/AppUpdateProvider';
 import SettingsScreen from './screens/mobile/SettingsScreen.mobile';
 console.log('📦 App.js: SettingsScreen 导入成功');
 import EnhanceResultScreen from './screens/mobile/EnhanceResultScreen.mobile';
@@ -455,7 +456,9 @@ export default function App() {
   return (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider initialScheme="system">
-        <AdaptiveRoot><AppInner /></AdaptiveRoot>
+        <AdaptiveRoot>
+          <AppUpdateProvider><AppInner /></AppUpdateProvider>
+        </AdaptiveRoot>
       </ThemeProvider>
     </I18nextProvider>
   );

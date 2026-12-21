@@ -42,7 +42,7 @@ import configService from '../../services/ConfigService';
 import aiProviderConfigService from '../../services/llm/adapters/UnifiedDataConfigService';
 import GalleryScannerService from '../../services/GalleryScannerService';
 import WakeLockService from '../../services/WakeLockService';
-import * as UpdateService from '../../services/UpdateService';
+import { useAppUpdate } from '../../components/AppUpdateProvider';
 import cityLocationService from '../../services/CityLocationService';
 import SkeuomorphicCamera from '../../ui/ios/SkeuomorphicCamera';
 import { useIosColors } from '../../ui/ios/theme';
@@ -220,8 +220,6 @@ const SECTION_TINTS = {
   more: '#8E8E93',         // systemGray — 工具
 };
 
-// 每个 app 会话只在启动时静默检查一次更新（避免重复弹窗）
-let _launchUpdateChecked = false;
 
 const HomeScreen = ({ navigation }) => {
   const reclassification = useReclassificationPicker(navigation);
@@ -308,6 +306,9 @@ const HomeScreen = ({ navigation }) => {
   // 是否已完成至少一次扫描（用于"相似照片" / "按城市" 等无意义空态的条件渲染）
   const [hasScanned, setHasScanned] = useState(false);
 
+  const { checkOnLaunch, checkManually, background } = useAppUpdate();
+  useEffect(checkOnLaunch, [checkOnLaunch]);
+
   // ==================== 初始化加载 ====================
   useEffect(() => {
     initializeData();
@@ -333,56 +334,6 @@ const HomeScreen = ({ navigation }) => {
           });
         }
       } catch (_) { /* 启不来就跳过，不影响主流程 */ }
-    }
-
-    // 启动时静默检查 GitHub 更新（每会话一次；失败不打扰，有新版才弹一次）
-    if (!_launchUpdateChecked) {
-      _launchUpdateChecked = true;
-      UpdateService.checkForUpdate()
-        .then((info) => {
-          if (info && info.hasUpdate) {
-            Alert.alert(
-              t('settings.updateFoundTitle', { version: info.latestVersion }),
-              t('settings.updateFoundMessage', { version: info.latestVersion }),
-              [
-                { text: t('common.cancel'), style: 'cancel' },
-                {
-                  text: t('settings.updateNow'),
-                  style: 'default',
-                  onPress: async function performUpdate(downloadedPath = null) {
-                    try {
-                      setGlobalMessage(t('home.updateDownloading', { pct: 0 }));
-                      if (downloadedPath) {
-                        await UpdateService.installDownloadedApk(downloadedPath);
-                      } else {
-                        const apkUrl = await UpdateService.resolveApkUrl(info);
-                        await UpdateService.downloadAndInstall(apkUrl, (p) =>
-                          setGlobalMessage(t('home.updateDownloading', { pct: Math.round(p * 100) })),
-                          {size: info?.apkSize, sha256: info?.apkSha256},
-                        );
-                      }
-                      setGlobalMessage('');
-                    } catch (e) {
-                      setGlobalMessage('');
-                      const permission = e?.code === 'E_NEED_PERMISSION';
-                      const apkPath = e?.code === 'E_NO_FILE' ? null : (e?.apkPath || downloadedPath);
-                      Alert.alert(
-                        t(permission ? 'settings.installPermTitle' : 'settings.updateFailedTitle'),
-                        permission ? t('settings.installPermMessage') : t('settings.updateFailedMessage', { error: e?.message || String(e) }),
-                        [
-                          { text: t('common.cancel'), style: 'cancel' },
-                          { text: t('settings.openReleasesPage'), onPress: () => UpdateService.openDownload(info) },
-                          { text: apkPath ? t('settings.retryInstallation') : t('common.retry'), onPress: () => performUpdate(apkPath) },
-                        ],
-                      );
-                    }
-                  },
-                },
-              ],
-            );
-          }
-        })
-        .catch(() => {});
     }
 
     // 监听语言变化，重新加载分类数据（城市名称由 CityCard 根据 i18n.language 自行获取）
@@ -2650,6 +2601,14 @@ const HomeScreen = ({ navigation }) => {
           {HomeIonicons ? <HomeIonicons name="search" size={22} color={c.label} /> : <Text style={{ fontSize: 20 }}>🔍</Text>}
         </TouchableOpacity>
       </View>
+
+      {background && (
+        <Pressable accessibilityRole="button" onPress={checkManually}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, minHeight: 44, backgroundColor: c.card }}>
+          <ActivityIndicator size="small" color={c.accent} />
+          <Text style={{ color: c.accent }}>{t('settings.updateShowProgress')}</Text>
+        </Pressable>
+      )}
 
       {/* 任务进行时直接显示进度；完成后可从页头查看最后结果。 */}
 

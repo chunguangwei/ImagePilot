@@ -32,7 +32,7 @@ import UnifiedDataService from '../../services/UnifiedDataService';
 import KeepAwakeService from '../../services/KeepAwakeService';
 import GalleryScannerService from '../../services/GalleryScannerService';
 import ImageStorageService from '../../services/ImageStorageService';
-import * as UpdateService from '../../services/UpdateService';
+import { useAppUpdate } from '../../components/AppUpdateProvider';
 import { captionModelReady, downloadCaptionModel, deleteCaptionModel, hasLegacyCaptionModel, deleteLegacyCaptionModel } from '../../services/classify/lfmCaptionModel';
 import { isCaptionBusy } from '../../services/classify/LfmCaptionService';
 import DirectoryPicker from '../../components/DirectoryPicker.mobile';
@@ -142,12 +142,7 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
   // 微信授权相关状态
   // 会员/微信轮询整段已下线，fork 不联第三方后端
 
-  // 更新流程相关状态：
-  // updateInfoModal —— "发现新版本"弹窗，notes 用 ScrollView 展示清洗后的 markdown
-  // updateProgress —— 下载中的进度条弹窗，点"后台下载"即关 UI 但下载继续
-  const [updateInfoModal, setUpdateInfoModal] = useState(null); // {version, notesClean, info} | null
-  const [updateProgress, setUpdateProgress] = useState(null);
-  //   { percent:number 0..1, status:'downloading'|'installing'|'done'|'error', version, error? } | null
+  const { checkManually: handleCheckUpdate } = useAppUpdate();
 
   // ==================== 初始化 ====================
   useEffect(() => {
@@ -836,106 +831,6 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
   };
   
   // ==================== 分类操作 ====================
-
-  /**
-   * 清洗 GitHub release body（markdown）成 Alert/Text 里更易读的纯文本：
-   *  - 标题 `##/###` 行：去掉井号、加一个项目符号
-   *  - bullet `- ` / `* ` 行：换成 `· `
-   *  - `**bold**` / `*italic*` → 去掉星号
-   *  - `[text](url)` → 只留 text
-   *  - `> ` 引用块 → 去掉前缀
-   *  - 收敛多余空行
-   *  - 截长以免顶屏（默认 800 字）
-   */
-  const cleanReleaseNotes = (md, maxLen = 800) => {
-    if (!md || typeof md !== 'string') return '';
-    let s = md.replace(/\r\n/g, '\n');
-    s = s
-      .replace(/^#{1,6}\s+/gm, '◆ ')
-      .replace(/^\s*[-*]\s+/gm, '· ')
-      .replace(/\*\*([^*\n]+)\*\*/g, '$1')
-      .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
-      .replace(/`([^`\n]+)`/g, '$1')
-      .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .replace(/^>\s?/gm, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-    if (s.length > maxLen) s = s.slice(0, maxLen).trimEnd() + '…';
-    return s;
-  };
-
-  /**
-   * 启动下载：把 UI 切到进度条弹窗，downloadAndInstall 期间持续 onProgress
-   * 更新百分比。下载完成后系统安装器会自动弹出。
-   *
-   * 用户点"后台下载"只是 setUpdateProgress(null) 关 UI，下载 promise 不停；
-   * 等它走完一样会拉起安装器，并把状态置 'done'（哪怕 UI 已关，重开也能看到）。
-   */
-  const openUpdateDownloadPage = async info => {
-    try {
-      await UpdateService.openDownload({ pageUrl: info?.pageUrl || UpdateService.RELEASES_PAGE });
-    } catch (error) {
-      Alert.alert(t('common.error'), error?.message || String(error));
-    }
-  };
-
-  const startUpdate = async (info, downloadedPath = null) => {
-    setUpdateInfoModal(null);
-    setUpdateProgress({ percent: downloadedPath ? 1 : 0, status: downloadedPath ? 'installing' : 'downloading', version: info?.latestVersion, info });
-    try {
-      if (downloadedPath) {
-        await UpdateService.installDownloadedApk(downloadedPath);
-      } else {
-        const apkUrl = await UpdateService.resolveApkUrl(info);
-        await UpdateService.downloadAndInstall(apkUrl, (p) => {
-          setUpdateProgress((prev) => prev ? { ...prev, percent: p } : prev);
-        }, {size: info?.apkSize, sha256: info?.apkSha256});
-      }
-      setUpdateProgress((prev) => prev ? { ...prev, percent: 1, status: 'installing' } : null);
-    } catch (e) {
-      if (e && e.code === 'E_NEED_PERMISSION') {
-        Alert.alert(t('settings.installPermTitle'), t('settings.installPermMessage'));
-      }
-      // 失败哪怕用户已"后台下载"也要重新弹出告知（沉默失败体验最差）
-      setUpdateProgress((prev) => ({
-        percent: prev?.percent || 0,
-        version: prev?.version || info?.latestVersion || '',
-        status: 'error',
-        info,
-        apkPath: e?.code === 'E_NO_FILE' ? null : (e?.apkPath || downloadedPath),
-        error: e?.message || String(e),
-      }));
-    }
-  };
-
-  /**
-   * 检查更新（手动）：查 GitHub Releases，有新版打开自建 Modal（更好排版）
-   */
-  const handleCheckUpdate = async () => {
-    try {
-      const info = await UpdateService.checkForUpdate();
-      if (info.hasUpdate) {
-        setUpdateInfoModal({
-          version: info.latestVersion,
-          notesClean: cleanReleaseNotes(info.notes),
-          info,
-        });
-      } else {
-        Alert.alert(t('settings.alreadyLatest'), t('settings.currentVersionTip', { version: info.currentVersion }));
-      }
-    } catch (e) {
-      // API 不可达（如网络/限流）→ 兜底：引导去 GitHub 发布页手动查看下载
-      Alert.alert(
-        t('settings.checkUpdateFailed'),
-        t('settings.checkUpdateFailedMessage', { error: e?.message || String(e) }),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
-          { text: t('settings.openReleasesPage'), style: 'default', onPress: () => UpdateService.openReleasesPage() },
-        ],
-      );
-    }
-  };
 
   /**
    * 意见反馈：调起系统邮件，预填诊断信息（版本/构建号/平台/系统版本）。
@@ -2028,7 +1923,7 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
               c={c}
               icon="cloud-download-outline"
               title={t('settings.checkUpdate')}
-              description={t('settings.checkUpdateDesc', { version: UpdateService.CURRENT_VERSION })}
+              description={t('settings.checkUpdateDesc', { version: BUILD_VERSION })}
               onPress={handleCheckUpdate}
             />
           )}
@@ -2178,118 +2073,6 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
         </View>
       </Modal>
 
-      {/* "发现新版本"弹窗 —— ScrollView 展示清洗后的 release notes，比 Alert 排版更好 */}
-      <Modal
-        visible={!!updateInfoModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setUpdateInfoModal(null)}
-      >
-        <View style={styles.updateOverlay}>
-          <View style={styles.updateCard}>
-            <Text style={styles.updateTitle}>
-              {t('settings.updateFoundTitle', { version: updateInfoModal?.version || '' })}
-            </Text>
-            <Text style={styles.updateSubtitle}>
-              {t('settings.updateFoundMessage', { version: updateInfoModal?.version || '' })}
-            </Text>
-            <ScrollView style={styles.updateNotesBox} contentContainerStyle={{ paddingVertical: 8 }}>
-              <Text style={styles.updateNotesText}>
-                {updateInfoModal?.notesClean || t('settings.updateNoNotes') || '（无更新说明）'}
-              </Text>
-            </ScrollView>
-            <View style={styles.updateFooter}>
-              <TouchableOpacity style={[styles.updateBtn, styles.updateBtnGhost]} onPress={() => setUpdateInfoModal(null)}>
-                <Text style={styles.updateBtnGhostText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.updateBtn, styles.updateBtnPrimary]}
-                onPress={() => startUpdate(updateInfoModal?.info)}
-              >
-                <Text style={styles.updateBtnPrimaryText}>{t('settings.updateNow')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* 下载进度弹窗 —— 显示百分比 + 进度条 + "后台下载/取消"按钮 */}
-      <Modal
-        visible={!!updateProgress}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {}}
-      >
-        <View style={styles.updateOverlay}>
-          <View style={styles.updateCard}>
-            <Text style={styles.updateTitle}>
-              {updateProgress?.status === 'installing'
-                ? '下载完成，准备安装…'
-                : updateProgress?.status === 'error'
-                  ? t('settings.updateFailedTitle')
-                  : (t('settings.downloadingTitle') || '正在下载')}
-            </Text>
-            <Text style={styles.updateSubtitle}>
-              {updateProgress?.status === 'installing'
-                ? '请在系统弹窗中确认安装'
-                : updateProgress?.status === 'error'
-                  ? (updateProgress.error || '')
-                  : `${updateProgress?.version ? 'v' + updateProgress.version + ' · ' : ''}下载完成后会自动弹出安装窗口`}
-            </Text>
-            {updateProgress?.status !== 'error' && (
-              <View style={styles.progressWrap}>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${Math.round((updateProgress?.percent || 0) * 100)}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.progressText}>
-                  {Math.round((updateProgress?.percent || 0) * 100)}%
-                </Text>
-              </View>
-            )}
-            {(updateProgress?.status === 'error' || updateProgress?.status === 'installing') && (
-              <View style={{ marginBottom: 12 }}>
-                <Text style={styles.updateSubtitle}>{t('settings.updateBrowserFallback')}</Text>
-                <TouchableOpacity
-                  accessibilityRole="link"
-                  style={[styles.updateBtn, styles.updateBtnPrimary, { marginLeft: 0 }]}
-                  onPress={() => openUpdateDownloadPage(updateProgress?.info)}
-                >
-                  <Text style={styles.updateBtnPrimaryText}>{t('settings.updateDownloadPage')}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            <View style={styles.updateFooter}>
-              {updateProgress?.status === 'error' ? (
-                <>
-                  <TouchableOpacity style={[styles.updateBtn, styles.updateBtnGhost]} onPress={() => setUpdateProgress(null)}>
-                    <Text style={styles.updateBtnGhostText}>{t('common.cancel')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.updateBtn, styles.updateBtnPrimary]}
-                    onPress={() => startUpdate(updateProgress?.info, updateProgress?.apkPath)}
-                  >
-                    <Text style={styles.updateBtnPrimaryText}>{updateProgress?.apkPath ? t('settings.retryInstallation') : t('common.retry')}</Text>
-                  </TouchableOpacity>
-                </>
-              ) : updateProgress?.status === 'installing' ? (
-                <TouchableOpacity style={[styles.updateBtn, styles.updateBtnPrimary, { flex: 1 }]} onPress={() => setUpdateProgress(null)}>
-                  <Text style={styles.updateBtnPrimaryText}>知道了</Text>
-                </TouchableOpacity>
-              ) : (
-                // "后台下载" 仅关 UI，下载 promise 不停；完成后系统安装器仍会弹
-                <TouchableOpacity style={[styles.updateBtn, styles.updateBtnPrimary, { flex: 1 }]} onPress={() => setUpdateProgress(null)}>
-                  <Text style={styles.updateBtnPrimaryText}>后台下载</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 };
@@ -2300,25 +2083,6 @@ const SettingsScreen = ({ navigation, route, startSmartScan, onScanProgress }) =
 // 布局（margin/padding/width/height/borderRadius/fontSize/fontWeight）都不动，
 // 只把颜色硬编码替换成 c.xxx；纯白按钮文字 '#FFFFFF' / rgba 半透明 / 阴影色保留不变。
 const createStyles = (c) => StyleSheet.create({
-  // 更新弹窗（自建 Modal，Alert 排版 markdown 太丑）
-  updateOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  updateCard: { width: '100%', maxWidth: 480, backgroundColor: c.card, borderRadius: 14, padding: 18, maxHeight: '85%' },
-  updateTitle: { fontSize: 17, fontWeight: '600', color: c.label, marginBottom: 6 },
-  updateSubtitle: { fontSize: 13, color: c.secondaryLabel, marginBottom: 12 },
-  updateNotesBox: { maxHeight: 320, backgroundColor: c.groupedBg, borderRadius: 10, paddingHorizontal: 12, marginBottom: 14 },
-  updateNotesText: { fontSize: 14, color: c.label, lineHeight: 21 },
-  updateFooter: { flexDirection: 'row', justifyContent: 'flex-end' },
-  updateBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
-  updateBtnGhost: { backgroundColor: c.groupedBg },
-  updateBtnGhostText: { color: c.secondaryLabel, fontSize: 15 },
-  updateBtnPrimary: { backgroundColor: c.accent },
-  updateBtnPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  // 下载进度
-  progressWrap: { marginVertical: 6 },
-  progressTrack: { height: 8, backgroundColor: c.separator, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: c.success },
-  progressText: { textAlign: 'right', marginTop: 6, color: c.secondaryLabel, fontSize: 13 },
-
   container: {
     flex: 1,
     backgroundColor: c.groupedBg,
